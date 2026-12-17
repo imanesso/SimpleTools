@@ -675,6 +675,384 @@ a:hover {
     opacity: 0.6;
 }
 
+/* ---------- Minigolf ---------- */
+
+.page-icon.golf {
+    background: rgba(34, 197, 94, 0.15);
+    color: #4ade80;
+}
+
+.page-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+}
+
+.btn-ghost:hover {
+    background: var(--surface-2);
+    color: var(--text);
+}
+
+.form-control,
+.form-control:focus {
+    background: rgba(15, 23, 42, 0.6);
+    border-color: var(--border);
+    color: var(--text);
+}
+
+.form-control:focus {
+    border-color: var(--accent);
+}
+
+.form-control::placeholder {
+    color: var(--text-muted);
+}
+
+.form-control:disabled {
+    background: rgba(15, 23, 42, 0.3);
+}
+
+.add-player {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+}
+
+.add-player .btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.field-error {
+    color: #fca5a5;
+    font-size: 0.875rem;
+    margin: -0.4rem 0 0.9rem;
+}
+
+.player-name-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--text);
+    font-weight: 500;
+    padding: 0.3rem 0.5rem;
+}
+
+.player-name-input:hover {
+    border-color: var(--border);
+}
+
+.player-name-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: rgba(15, 23, 42, 0.6);
+}
+
+.settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem 2.5rem;
+}
+
+.setting {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.setting-label {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.setting-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.chip {
+    min-width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.chip:hover {
+    color: var(--text);
+    background: var(--surface-2);
+}
+
+.chip.active {
+    color: var(--accent);
+    border-color: rgba(96, 165, 250, 0.5);
+    background: rgba(59, 130, 246, 0.12);
+}
+
+.stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.2rem;
+}
+
+.step-btn {
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 9px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 1.05rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.step-btn:hover:not(:disabled) {
+    background: rgba(59, 130, 246, 0.3);
+}
+
+.step-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.step-value {
+    min-width: 2.5rem;
+    text-align: center;
+    font-weight: 700;
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.stepper.big .step-btn {
+    width: 3rem;
+    height: 3rem;
+    font-size: 1.2rem;
+}
+
+.stepper.big .step-value {
+    min-width: 2.75rem;
+    font-size: 1.4rem;
+}
+
+.step-value.at-limit,
+.scorecard td.at-limit {
+    color: #fbbf24;
+}
+
+.hole-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.hole-nav h2 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin: 0;
+    text-align: center;
+}
+
+.hole-nav h2:focus {
+    outline: none;
+}
+
+.score-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.score-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.7rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.score-player {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.score-name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.score-sub {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.hint {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin: 0.75rem 0 0;
+}
+
+.standings {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.standing {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid var(--border);
+}
+
+.standing.first {
+    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(251, 191, 36, 0.08);
+}
+
+.place {
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--surface-2);
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.standing.first .place {
+    background: #fbbf24;
+    color: #1f2937;
+}
+
+.standing-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.standing-holes {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.standing-total {
+    min-width: 2.5rem;
+    text-align: right;
+    font-weight: 700;
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.scorecard-wrap {
+    overflow-x: auto;
+}
+
+.scorecard {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.scorecard th,
+.scorecard td {
+    padding: 0.45rem 0.6rem;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+}
+
+.scorecard thead th {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.875rem;
+    max-width: 8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scorecard tbody tr {
+    cursor: pointer;
+}
+
+.scorecard tbody tr:hover {
+    background: rgba(148, 163, 184, 0.06);
+}
+
+.scorecard tbody tr.current {
+    background: rgba(59, 130, 246, 0.16);
+}
+
+.scorecard tfoot th,
+.scorecard tfoot td {
+    font-weight: 700;
+    border-top: 2px solid rgba(148, 163, 184, 0.35);
+    border-bottom: none;
+}
+
+.hole-link {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-weight: 600;
+    padding: 0 0.25rem;
+}
+
+.scorecard tr.current .hole-link {
+    color: var(--accent);
+}
+
+@media (max-width: 480px) {
+    .standing-holes {
+        display: none;
+    }
+}
+
 /* ---------- Blazor ---------- */
 
 /* Shown in index.html until the app has started. */

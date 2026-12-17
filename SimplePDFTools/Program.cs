@@ -10,5 +10,6 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddSingleton<IPdfService, PdfService>();
+builder.Services.AddScoped<GameStorage>();
 
 await builder.Build().RunAsync();

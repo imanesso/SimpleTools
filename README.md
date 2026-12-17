@@ -4,19 +4,21 @@ Small, fast utilities for everyday tasks, all in one web app. It's built with Bl
 
 **Live:** <https://imanesso.github.io/SimpleTools/>
 
-The first tools work with PDFs:
+Tools:
 
 - **Merge PDFs**: combine several PDF files into a single document, in the order you choose.
 - **Split PDF**: save every page of a PDF as its own file, downloaded together as a ZIP archive.
+- **Minigolf**: keep score for a round of minigolf, with any number of holes, a stroke limit and a live ranking.
 
-The whole app runs in your browser. **Your files are never uploaded**: they are processed on your own device and stay there.
+The whole app runs in your browser. **Nothing is uploaded**: PDFs are processed on your own device, and the minigolf game is saved only in your browser.
 
 ## Features
 
 - Left sidebar to switch between tools; it collapses into a menu button on small screens
-- Drag-and-drop, or click to browse
-- Add files across several selections and reorder them before merging
-- Clear status messages, with the reason when a file is skipped or fails
+- PDFs: drag-and-drop or click to browse, add files across several selections and reorder them before merging
+- Minigolf: hole-by-hole score entry with big + / − buttons for phones, a full scorecard, and a ranking where equal totals share a place
+- The minigolf game survives a page reload
+- Clear status messages, with the reason when something is skipped or fails
 - Dark theme
 - No server needed: hosted as static files on GitHub Pages
 
@@ -46,8 +48,11 @@ Then open <https://localhost:7018> (or <http://localhost:5143> with the `http` p
 |---|---|---|
 | Merge PDFs | `/merge-pdf` | `merged.pdf`, with the files in the order shown in the list |
 | Split PDF | `/split-pdf` | `<file name>-pages.zip`, containing `page-1.pdf`, `page-2.pdf`, … |
+| Minigolf | `/minigolf` | A scorecard with totals and a ranking, saved in the browser |
 
-Limits: up to 50 MB per file and 50 files per selection. Only `.pdf` files are accepted. Very large files depend on the memory of the device you use.
+PDF limits: up to 50 MB per file and 50 files per selection. Only `.pdf` files are accepted. Very large files depend on the memory of the device you use.
+
+Minigolf rules: up to 12 players and 1–36 holes (18 by default). The stroke limit per hole is 7 by default and can be set from 3 to 12; a hole can't be scored higher than the limit. Fewest strokes wins. **New game** clears the scores but keeps the players and settings.
 
 The first visit downloads the .NET runtime (a few MB); after that the browser caches it.
 
@@ -75,10 +80,14 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 ├── Components/
 │   ├── App.razor                    Router and "page not found" view
 │   ├── Layout/                      MainLayout (sidebar + content) and NavMenu
-│   ├── Pages/                       Home, MergePdf, SplitPdf (+ template demo pages)
+│   ├── Pages/                       Home, MergePdf, SplitPdf, Minigolf
 │   └── Shared/                      PdfFilePicker and StatusAlert, used by the tools
-├── Models/PdfFile.cs                A picked PDF held in memory
-├── Services/PdfService.cs           Merge and split logic (PdfSharpCore)
+├── Models/
+│   ├── PdfFile.cs                   A picked PDF held in memory
+│   └── MinigolfGame.cs              Players, scores, stroke limit, totals and ranking
+├── Services/
+│   ├── PdfService.cs                Merge and split logic (PdfSharpCore)
+│   └── GameStorage.cs               Saves the minigolf game in the browser (localStorage)
 └── wwwroot/                         index.html, app.css (theme), pdf-download.js, Bootstrap
 ```
 

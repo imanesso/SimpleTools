@@ -1,0 +1,381 @@
+@page "/minigolf"
+@inject GameStorage Storage
+@inject IJSRuntime JS
+
+<PageTitle>Minigolf - Simple Tools</PageTitle>
+
+<div class="tools-page">
+    <header class="page-header page-header-row">
+        <div>
+            <h1><span class="page-icon golf"><i class="bi bi-flag-fill"></i></span> Minigolf</h1>
+            <p class="text-muted">Keep score for your round. The game is saved in this browser, so a reload loses nothing.</p>
+        </div>
+        @if (game is not null && game.HasAnyScores)
+        {
+            <button class="btn btn-ghost" @onclick="NewGame">
+                <i class="bi bi-arrow-counterclockwise"></i> New game
+            </button>
+        }
+    </header>
+
+    @if (game is null)
+    {
+        <div class="panel empty-state"><span class="spinner-border spinner-border-sm"></span> Loading your game…</div>
+    }
+    else
+    {
+        <section class="panel">
+            <div class="panel-header">
+                <h2><i class="bi bi-people"></i> Players <span class="count-pill">@game.Players.Count</span></h2>
+            </div>
+
+            <form class="add-player" @onsubmit="AddPlayer">
+                <input class="form-control" placeholder="Player name" aria-label="Player name"
+                       maxlength="@MinigolfGame.MaxNameLength" disabled="@(!game.CanAddPlayer)"
+                       @bind="newPlayerName" @bind:event="oninput" />
+                <button type="submit" class="btn btn-primary" disabled="@(!game.CanAddPlayer)">
+                    <i class="bi bi-person-plus"></i> Add
+                </button>
+            </form>
+
+            @if (playerError is not null)
+            {
+                <p class="field-error" role="alert">@playerError</p>
+            }
+
+            @if (game.Players.Count == 0)
+            {
+                <p class="empty-state"><i class="bi bi-info-circle"></i> Add the players to start the round.</p>
+            }
+            else
+            {
+                <ol class="file-list">
+                    @for (var i = 0; i < game.Players.Count; i++)
+                    {
+                        var index = i;
+                        var p = game.Players[i];
+                        <li class="file-item" @key="p.Id">
+                            <span class="file-index">@(index + 1)</span>
+                            <input class="player-name-input" value="@p.Name" aria-label="Name of player @(index + 1)"
+                                   maxlength="@MinigolfGame.MaxNameLength" @key="renameEpoch"
+                                   @onchange="e => RenamePlayer(p, e.Value?.ToString())" />
+                            <div class="file-actions">
+                                <button class="icon-btn" title="Move up" aria-label="Move @p.Name up"
+                                        disabled="@(index == 0)" @onclick="() => MovePlayer(p, -1)">
+                                    <i class="bi bi-arrow-up"></i>
+                                </button>
+                                <button class="icon-btn" title="Move down" aria-label="Move @p.Name down"
+                                        disabled="@(index == game.Players.Count - 1)" @onclick="() => MovePlayer(p, 1)">
+                                    <i class="bi bi-arrow-down"></i>
+                                </button>
+                                <button class="icon-btn danger" title="Remove" aria-label="Remove @p.Name"
+                                        @onclick="() => RemovePlayer(p)">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+
+        <section class="panel settings">
+            <div class="setting">
+                <span class="setting-label">Holes</span>
+                <div class="setting-controls">
+                    <div class="stepper">
+                        <button class="step-btn" aria-label="One hole less"
+                                disabled="@(game.Holes <= MinigolfGame.MinHoles)" @onclick="() => ChangeHoles(game.Holes - 1)">
+                            <i class="bi bi-dash-lg"></i>
+                        </button>
+                        <span class="step-value">@game.Holes</span>
+                        <button class="step-btn" aria-label="One hole more"
+                                disabled="@(game.Holes >= MinigolfGame.MaxHoles)" @onclick="() => ChangeHoles(game.Holes + 1)">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </div>
+                    @foreach (var preset in new[] { 9, 18 })
+                    {
+                        <button class="chip @(game.Holes == preset ? "active" : "")" @onclick="() => ChangeHoles(preset)">@preset</button>
+                    }
+                </div>
+            </div>
+            <div class="setting">
+                <span class="setting-label">Stroke limit per hole</span>
+                <div class="setting-controls">
+                    <div class="stepper">
+                        <button class="step-btn" aria-label="Lower stroke limit"
+                                disabled="@(game.StrokeLimit <= MinigolfGame.MinStrokeLimit)" @onclick="() => ChangeStrokeLimit(game.StrokeLimit - 1)">
+                            <i class="bi bi-dash-lg"></i>
+                        </button>
+                        <span class="step-value">@game.StrokeLimit</span>
+                        <button class="step-btn" aria-label="Raise stroke limit"
+                                disabled="@(game.StrokeLimit >= MinigolfGame.MaxStrokeLimit)" @onclick="() => ChangeStrokeLimit(game.StrokeLimit + 1)">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        @if (game.Players.Count > 0)
+        {
+            <section class="panel">
+                <div class="hole-nav">
+                    <button class="step-btn" aria-label="Previous hole"
+                            disabled="@(game.CurrentHole <= 1)" @onclick="() => GoToHole(game.CurrentHole - 1)">
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <h2 tabindex="-1" @ref="holeHeading">Hole @game.CurrentHole <span class="text-muted">of @game.Holes</span></h2>
+                    <button class="step-btn" aria-label="Next hole"
+                            disabled="@(game.CurrentHole >= game.Holes)" @onclick="() => GoToHole(game.CurrentHole + 1)">
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+
+                <ul class="score-rows">
+                    @foreach (var p in game.Players)
+                    {
+                        var score = game.GetScore(p, game.CurrentHole);
+                        var atLimit = score >= game.StrokeLimit;
+                        <li class="score-row" @key="p.Id">
+                            <div class="score-player">
+                                <span class="score-name">@p.Name</span>
+                                <span class="score-sub">Total @game.Total(p)</span>
+                            </div>
+                            <div class="stepper big">
+                                <button class="step-btn" aria-label="One stroke less for @p.Name"
+                                        disabled="@(score is null)" @onclick="() => RemoveStroke(p)">
+                                    <i class="bi bi-dash-lg"></i>
+                                </button>
+                                <span class="step-value @(atLimit ? "at-limit" : "")" title="@(atLimit ? "Stroke limit reached" : null)">
+                                    @(score?.ToString() ?? "–")
+                                </span>
+                                <button class="step-btn" aria-label="One stroke more for @p.Name"
+                                        disabled="@atLimit" @onclick="() => AddStroke(p)">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+
+                @if (game.CurrentHole < game.Holes)
+                {
+                    <button class="btn btn-primary w-100 mt-3" @onclick="() => GoToHole(game.CurrentHole + 1)">
+                        Next hole <i class="bi bi-arrow-right"></i>
+                    </button>
+                }
+                <p class="hint">“–” means not played yet. The maximum for a hole is @game.StrokeLimit strokes.</p>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <h2><i class="bi bi-trophy"></i> Ranking</h2>
+                </div>
+
+                @if (game.IsFinished)
+                {
+                    var winners = standings.Where(s => s.Place == 1).ToList();
+                    <div class="alert alert-success status">
+                        <i class="bi bi-trophy-fill"></i>
+                        <span class="status-text">
+                            Round complete!
+                            @if (winners.Count == 1)
+                            {
+                                <strong>@winners[0].Player.Name</strong> <text>wins with @winners[0].Total strokes.</text>
+                            }
+                            else
+                            {
+                                <text>Tie between </text><strong>@string.Join(" and ", winners.Select(w => w.Player.Name))</strong><text> with @winners[0].Total strokes.</text>
+                            }
+                        </span>
+                    </div>
+                }
+
+                <ol class="standings">
+                    @foreach (var s in standings)
+                    {
+                        <li class="standing @(s.Place == 1 ? "first" : "")" @key="s.Player.Id">
+                            <span class="place">@(s.Place?.ToString() ?? "–")</span>
+                            <span class="standing-name">@s.Player.Name</span>
+                            <span class="standing-holes">@s.HolesPlayed / @game.Holes holes</span>
+                            <span class="standing-total">@s.Total</span>
+                        </li>
+                    }
+                </ol>
+                <p class="hint">Fewest strokes wins. Players with the same total share a place.</p>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <h2><i class="bi bi-table"></i> Scorecard</h2>
+                </div>
+                <div class="scorecard-wrap">
+                    <table class="scorecard">
+                        <thead>
+                            <tr>
+                                <th scope="col">Hole</th>
+                                @foreach (var p in game.Players)
+                                {
+                                    <th scope="col" title="@p.Name">@p.Name</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var h = 1; h <= game.Holes; h++)
+                            {
+                                var hole = h;
+                                <tr class="@(hole == game.CurrentHole ? "current" : "")" @onclick="() => EditHole(hole)">
+                                    <th scope="row">
+                                        <button class="hole-link" aria-label="Edit hole @hole">@hole</button>
+                                    </th>
+                                    @foreach (var p in game.Players)
+                                    {
+                                        var score = game.GetScore(p, hole);
+                                        <td class="@(score >= game.StrokeLimit ? "at-limit" : "")">@score</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row">Total</th>
+                                @foreach (var p in game.Players)
+                                {
+                                    <td>@game.Total(p)</td>
+                                }
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <p class="hint">Tap a hole to change its scores.</p>
+            </section>
+        }
+
+        <StatusAlert Message="@saveError" IsError="true" OnDismiss="() => saveError = null" />
+    }
+</div>
+
+@code {
+    private MinigolfGame? game;
+    private IReadOnlyList<MinigolfStanding> standings = [];
+    private string newPlayerName = "";
+    private string? playerError;
+    private string? saveError;
+    private int renameEpoch;
+    private ElementReference holeHeading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        game = await Storage.LoadMinigolfAsync();
+        standings = game.GetStandings();
+    }
+
+    /// <summary>Saves after every change and refreshes the ranking.</summary>
+    private async Task SaveAsync()
+    {
+        standings = game!.GetStandings();
+        saveError = await Storage.SaveMinigolfAsync(game)
+            ? null
+            : "This browser didn't allow saving (private mode or storage full?). The game works, but a reload will lose it.";
+    }
+
+    private ValueTask<bool> ConfirmAsync(string message) => JS.InvokeAsync<bool>("confirm", message);
+
+    private async Task AddPlayer()
+    {
+        playerError = game!.AddPlayer(newPlayerName);
+        if (playerError is null)
+        {
+            newPlayerName = "";
+            await SaveAsync();
+        }
+    }
+
+    private async Task RenamePlayer(MinigolfPlayer player, string? name)
+    {
+        playerError = game!.RenamePlayer(player, name);
+        renameEpoch++; // redraw the inputs: show the cleaned-up name, or the old one after an error
+        if (playerError is null) await SaveAsync();
+    }
+
+    private async Task MovePlayer(MinigolfPlayer player, int delta)
+    {
+        game!.MovePlayer(player, delta);
+        await SaveAsync();
+    }
+
+    private async Task RemovePlayer(MinigolfPlayer player)
+    {
+        if (game!.HolesPlayed(player) > 0
+            && !await ConfirmAsync($"Remove {player.Name}? Their scores will be deleted."))
+        {
+            return;
+        }
+        game.RemovePlayer(player);
+        playerError = null;
+        await SaveAsync();
+    }
+
+    private async Task ChangeHoles(int holes)
+    {
+        holes = Math.Clamp(holes, MinigolfGame.MinHoles, MinigolfGame.MaxHoles);
+        var lost = game!.ScoresLostBySettingHoles(holes);
+        if (lost > 0 && !await ConfirmAsync(
+                $"Changing to {holes} holes deletes {lost} {(lost == 1 ? "score" : "scores")} on the holes after hole {holes}. Continue?"))
+        {
+            return;
+        }
+        game.SetHoles(holes);
+        await SaveAsync();
+    }
+
+    private async Task ChangeStrokeLimit(int limit)
+    {
+        limit = Math.Clamp(limit, MinigolfGame.MinStrokeLimit, MinigolfGame.MaxStrokeLimit);
+        var capped = game!.ScoresCappedByStrokeLimit(limit);
+        if (capped > 0 && !await ConfirmAsync(
+                $"{capped} {(capped == 1 ? "score is" : "scores are")} higher than {limit} and will be lowered to {limit}. Continue?"))
+        {
+            return;
+        }
+        game.SetStrokeLimit(limit);
+        await SaveAsync();
+    }
+
+    private async Task AddStroke(MinigolfPlayer player)
+    {
+        game!.AddStroke(player, game.CurrentHole);
+        await SaveAsync();
+    }
+
+    private async Task RemoveStroke(MinigolfPlayer player)
+    {
+        game!.RemoveStroke(player, game.CurrentHole);
+        await SaveAsync();
+    }
+
+    private async Task GoToHole(int hole)
+    {
+        game!.GoToHole(hole);
+        await SaveAsync();
+    }
+
+    /// <summary>From the scorecard: open the hole for editing and scroll up to it.</summary>
+    private async Task EditHole(int hole)
+    {
+        await GoToHole(hole);
+        await holeHeading.FocusAsync(preventScroll: false);
+    }
+
+    private async Task NewGame()
+    {
+        if (!await ConfirmAsync("Start a new game? All scores are cleared; players and settings stay."))
+        {
+            return;
+        }
+        game!.ResetScores();
+        await SaveAsync();
+    }
+}
