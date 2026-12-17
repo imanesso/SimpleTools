@@ -1,6 +1,5 @@
 @page "/merge-pdf"
 @page "/pdf-tools"
-@rendermode InteractiveServer
 @inject IPdfService PdfService
 @inject IJSRuntime JS
 
@@ -65,12 +64,13 @@
         ClearStatus();
         isProcessing = true;
         StateHasChanged();
+        await Task.Delay(1); // let the browser draw the spinner before the CPU-heavy work
 
         try
         {
             var streams = files.Select(f => (Stream)new MemoryStream(f.Data)).ToList();
-            var merged = await Task.Run(() => PdfService.MergeAsync(streams));
-            await JS.InvokeVoidAsync("downloadFromBytes", "merged.pdf", Convert.ToBase64String(merged));
+            var merged = await PdfService.MergeAsync(streams);
+            await JS.InvokeVoidAsync("downloadFile", "merged.pdf", "application/pdf", merged);
 
             statusMessage = $"Merged {files.Count} files. Your download (merged.pdf) has started.";
             statusIsError = false;

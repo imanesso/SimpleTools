@@ -1,5 +1,4 @@
 @page "/split-pdf"
-@rendermode InteractiveServer
 @inject IPdfService PdfService
 @inject IJSRuntime JS
 
@@ -68,13 +67,14 @@
         ClearStatus();
         isProcessing = true;
         StateHasChanged();
+        await Task.Delay(1); // let the browser draw the spinner before the CPU-heavy work
 
         try
         {
             var file = files[0];
             var zipName = ZipName;
-            var zip = await Task.Run(() => PdfService.SplitToZipAsync(new MemoryStream(file.Data)));
-            await JS.InvokeVoidAsync("downloadFromBytes", zipName, Convert.ToBase64String(zip));
+            var zip = await PdfService.SplitToZipAsync(new MemoryStream(file.Data));
+            await JS.InvokeVoidAsync("downloadFile", zipName, "application/zip", zip);
 
             statusMessage = $"Split {file.Name}. Your download ({zipName}) has started.";
             statusIsError = false;

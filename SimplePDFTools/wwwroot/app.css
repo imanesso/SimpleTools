@@ -677,6 +677,17 @@ a:hover {
 
 /* ---------- Blazor ---------- */
 
+/* Shown in index.html until the app has started. */
+.app-loading {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    color: var(--text-muted);
+}
+
 .valid.modified:not([type=checkbox]) {
     outline: 1px solid #26b050;
 }

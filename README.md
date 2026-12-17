@@ -1,25 +1,28 @@
 # Simple Tools
 
-Small, fast utilities for everyday tasks, all in one web app. It's built with ASP.NET Core Blazor (.NET 8).
+Small, fast utilities for everyday tasks, all in one web app. It's built with Blazor WebAssembly (.NET 8).
+
+**Live:** <https://imanesso.github.io/SimpleTools/>
 
 The first tools work with PDFs:
 
 - **Merge PDFs**: combine several PDF files into a single document, in the order you choose.
 - **Split PDF**: save every page of a PDF as its own file, downloaded together as a ZIP archive.
 
-Files are processed in memory on the server and are never written to disk.
+The whole app runs in your browser. **Your files are never uploaded**: they are processed on your own device and stay there.
 
 ## Features
 
 - Left sidebar to switch between tools; it collapses into a menu button on small screens
-- Drag-and-drop upload, or click to browse
+- Drag-and-drop, or click to browse
 - Add files across several selections and reorder them before merging
 - Clear status messages, with the reason when a file is skipped or fails
 - Dark theme
+- No server needed: hosted as static files on GitHub Pages
 
 ## Requirements
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) or newer
 - Optional: Visual Studio 2022 (17.8 or later) with the *ASP.NET and web development* workload
 
 ## Getting started
@@ -44,40 +47,39 @@ Then open <https://localhost:7018> (or <http://localhost:5143> with the `http` p
 | Merge PDFs | `/merge-pdf` | `merged.pdf`, with the files in the order shown in the list |
 | Split PDF | `/split-pdf` | `<file name>-pages.zip`, containing `page-1.pdf`, `page-2.pdf`, … |
 
-Limits: up to 50 MB per file and 50 files per selection. Only `.pdf` files are accepted.
+Limits: up to 50 MB per file and 50 files per selection. Only `.pdf` files are accepted. Very large files depend on the memory of the device you use.
 
-## HTTP API
+The first visit downloads the .NET runtime (a few MB); after that the browser caches it.
 
-The PDF functions are also available as endpoints. Both expect a `multipart/form-data` request.
+## Deployment (GitHub Pages)
 
-| Method | Endpoint | Form field | Response |
-|---|---|---|---|
-| `POST` | `/api/pdf/merge` | `files` (one or more PDFs) | `merged.pdf` |
-| `POST` | `/api/pdf/split` | `file` (one PDF) | `split-pages.zip` |
+Every push to `main` builds and publishes the site with the workflow in [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml). You can also start it by hand from the **Actions** tab.
 
-Example:
+The workflow:
 
-```bash
-curl -k -F "files=@a.pdf" -F "files=@b.pdf" https://localhost:7018/api/pdf/merge -o merged.pdf
-curl -k -F "file=@document.pdf" https://localhost:7018/api/pdf/split -o pages.zip
-```
+1. publishes the app in Release mode,
+2. sets `<base href>` in `index.html` to the repository path (`/SimpleTools/`),
+3. copies `index.html` to `404.html`, so links such as `/SimpleTools/merge-pdf` work when opened directly,
+4. adds `.nojekyll`, so GitHub Pages keeps the `_framework` folder,
+5. deploys the result to GitHub Pages.
 
-> The endpoints are meant for local use and have no authentication. Add protection before you make the app public.
+**One-time setup:** in the repository on GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions**.
 
 ## Project structure
 
 ```
 SimpleTools.sln
-SimplePDFTools/                  Project folder (contains SimpleTools.csproj)
-├── Program.cs                   App setup and the /api/pdf endpoints
+.github/workflows/deploy-pages.yml   Build and publish to GitHub Pages
+SimplePDFTools/                      Project folder (contains SimpleTools.csproj)
+├── Program.cs                       App startup (Blazor WebAssembly)
 ├── Components/
-│   ├── App.razor                HTML shell (stylesheets, scripts)
-│   ├── Layout/                  MainLayout (sidebar + content) and NavMenu
-│   ├── Pages/                   Home, MergePdf, SplitPdf (+ template demo pages)
-│   └── Shared/                  PdfFilePicker and StatusAlert, used by the tools
-├── Models/PdfFile.cs            A picked PDF held in memory
-├── Services/PdfService.cs       Merge and split logic (PdfSharpCore)
-└── wwwroot/                     app.css (theme), pdf-download.js, Bootstrap
+│   ├── App.razor                    Router and "page not found" view
+│   ├── Layout/                      MainLayout (sidebar + content) and NavMenu
+│   ├── Pages/                       Home, MergePdf, SplitPdf (+ template demo pages)
+│   └── Shared/                      PdfFilePicker and StatusAlert, used by the tools
+├── Models/PdfFile.cs                A picked PDF held in memory
+├── Services/PdfService.cs           Merge and split logic (PdfSharpCore)
+└── wwwroot/                         index.html, app.css (theme), pdf-download.js, Bootstrap
 ```
 
 ### Adding a new tool
@@ -86,9 +88,11 @@ SimplePDFTools/                  Project folder (contains SimpleTools.csproj)
 2. Add a `NavLink` for it to `Components/Layout/NavMenu.razor`, under an existing or new section.
 3. Optionally add a card for it on `Components/Pages/Home.razor`.
 
+Use relative links (`href="your-tool"`, not `href="/your-tool"`), so they keep working under `/SimpleTools/` on GitHub Pages.
+
 ## Built with
 
-- [ASP.NET Core Blazor](https://learn.microsoft.com/aspnet/core/blazor/) (interactive server rendering)
+- [Blazor WebAssembly](https://learn.microsoft.com/aspnet/core/blazor/) (.NET 8)
 - [PdfSharpCore](https://github.com/ststeiger/PdfSharpCore) (MIT) for PDF processing
 - [Bootstrap 5](https://getbootstrap.com/) and [Bootstrap Icons](https://icons.getbootstrap.com/) (MIT)
 
