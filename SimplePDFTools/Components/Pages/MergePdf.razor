@@ -1,0 +1,87 @@
+@page "/merge-pdf"
+@page "/pdf-tools"
+@rendermode InteractiveServer
+@inject IPdfService PdfService
+@inject IJSRuntime JS
+
+<PageTitle>Merge PDFs - Simple Tools</PageTitle>
+
+<div class="tools-page">
+    <header class="page-header">
+        <h1><span class="page-icon merge"><i class="bi bi-union"></i></span> Merge PDFs</h1>
+        <p class="text-muted">Combine several PDF files into a single document. Use the arrows to set the order.</p>
+    </header>
+
+    <PdfFilePicker Files="files" Multiple="true" Disabled="isProcessing"
+                   FilesChanged="ClearStatus" LoadingChanged="v => isLoading = v" OnError="ShowError" />
+
+    <div class="tool-actions">
+        <p class="text-muted mb-0">
+            @if (files.Count < 2)
+            {
+                <text>Add at least two PDF files to merge them.</text>
+            }
+            else
+            {
+                <text>@files.Count files will be merged in the order shown above.</text>
+            }
+        </p>
+        <button class="btn btn-primary btn-lg" @onclick="Merge" disabled="@(isProcessing || isLoading || files.Count < 2)">
+            @if (isProcessing)
+            {
+                <span class="spinner-border spinner-border-sm" role="status"></span>
+                <span>Merging…</span>
+            }
+            else
+            {
+                <i class="bi bi-download"></i>
+                <span>Merge &amp; download</span>
+            }
+        </button>
+    </div>
+
+    <StatusAlert Message="@statusMessage" IsError="statusIsError" OnDismiss="ClearStatus" />
+</div>
+
+@code {
+    private readonly List<PdfFile> files = [];
+    private bool isProcessing;
+    private bool isLoading;
+    private string? statusMessage;
+    private bool statusIsError;
+
+    private void ClearStatus() => statusMessage = null;
+
+    private void ShowError(string message)
+    {
+        statusMessage = message;
+        statusIsError = true;
+    }
+
+    private async Task Merge()
+    {
+        if (files.Count < 2) return;
+
+        ClearStatus();
+        isProcessing = true;
+        StateHasChanged();
+
+        try
+        {
+            var streams = files.Select(f => (Stream)new MemoryStream(f.Data)).ToList();
+            var merged = await Task.Run(() => PdfService.MergeAsync(streams));
+            await JS.InvokeVoidAsync("downloadFromBytes", "merged.pdf", Convert.ToBase64String(merged));
+
+            statusMessage = $"Merged {files.Count} files. Your download (merged.pdf) has started.";
+            statusIsError = false;
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Could not merge the files: {ex.Message}");
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

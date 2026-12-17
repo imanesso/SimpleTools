@@ -1,0 +1,91 @@
+@page "/split-pdf"
+@rendermode InteractiveServer
+@inject IPdfService PdfService
+@inject IJSRuntime JS
+
+<PageTitle>Split PDF - Simple Tools</PageTitle>
+
+<div class="tools-page">
+    <header class="page-header">
+        <h1><span class="page-icon split"><i class="bi bi-scissors"></i></span> Split PDF</h1>
+        <p class="text-muted">Turn every page of a PDF into its own file, downloaded together as a ZIP archive.</p>
+    </header>
+
+    <PdfFilePicker Files="files" Multiple="false" Disabled="isProcessing"
+                   FilesChanged="ClearStatus" LoadingChanged="v => isLoading = v" OnError="ShowError" />
+
+    <div class="tool-actions">
+        <p class="text-muted mb-0">
+            @if (files.Count == 0)
+            {
+                <text>Choose a PDF file to split.</text>
+            }
+            else
+            {
+                <text>Each page will be saved as a separate PDF in <strong>@ZipName</strong>.</text>
+            }
+        </p>
+        <button class="btn btn-success btn-lg" @onclick="Split" disabled="@(isProcessing || isLoading || files.Count == 0)">
+            @if (isProcessing)
+            {
+                <span class="spinner-border spinner-border-sm" role="status"></span>
+                <span>Splitting…</span>
+            }
+            else
+            {
+                <i class="bi bi-download"></i>
+                <span>Split &amp; download</span>
+            }
+        </button>
+    </div>
+
+    <StatusAlert Message="@statusMessage" IsError="statusIsError" OnDismiss="ClearStatus" />
+</div>
+
+@code {
+    private readonly List<PdfFile> files = [];
+    private bool isProcessing;
+    private bool isLoading;
+    private string? statusMessage;
+    private bool statusIsError;
+
+    private string ZipName => files.Count == 0
+        ? "pages.zip"
+        : Path.GetFileNameWithoutExtension(files[0].Name) + "-pages.zip";
+
+    private void ClearStatus() => statusMessage = null;
+
+    private void ShowError(string message)
+    {
+        statusMessage = message;
+        statusIsError = true;
+    }
+
+    private async Task Split()
+    {
+        if (files.Count == 0) return;
+
+        ClearStatus();
+        isProcessing = true;
+        StateHasChanged();
+
+        try
+        {
+            var file = files[0];
+            var zipName = ZipName;
+            var zip = await Task.Run(() => PdfService.SplitToZipAsync(new MemoryStream(file.Data)));
+            await JS.InvokeVoidAsync("downloadFromBytes", zipName, Convert.ToBase64String(zip));
+
+            statusMessage = $"Split {file.Name}. Your download ({zipName}) has started.";
+            statusIsError = false;
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Could not split the file: {ex.Message}");
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

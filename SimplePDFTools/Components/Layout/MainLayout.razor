@@ -1,0 +1,37 @@
+﻿@inherits LayoutComponentBase
+
+<div class="app-shell">
+    @* CSS-only toggle for the sidebar on small screens (works without JavaScript). *@
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" />
+
+    <aside class="sidebar">
+        <a class="sidebar-brand" href="">
+            <span class="brand-icon"><i class="bi bi-tools"></i></span>
+            <span>Simple Tools</span>
+        </a>
+        <NavMenu />
+        <div class="sidebar-footer">&copy; @DateTime.Now.Year Simple Tools</div>
+    </aside>
+
+    <label for="nav-toggle" class="sidebar-backdrop" aria-hidden="true"></label>
+
+    <div class="app-main">
+        <header class="mobile-topbar">
+            <label for="nav-toggle" class="menu-btn" title="Menu"><i class="bi bi-list"></i></label>
+            <a class="sidebar-brand" href="">
+                <span class="brand-icon"><i class="bi bi-tools"></i></span>
+                <span>Simple Tools</span>
+            </a>
+        </header>
+
+        <main class="main-content">
+            @Body
+        </main>
+    </div>
+</div>
+
+<div id="blazor-error-ui">
+    An unexpected error has occurred.
+    <a href="" class="reload">Reload</a>
+    <a class="dismiss">&#x2715;</a>
+</div>

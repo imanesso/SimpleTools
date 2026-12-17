@@ -1,0 +1,14 @@
+@if (!string.IsNullOrEmpty(Message))
+{
+    <div class="alert @(IsError ? "alert-danger" : "alert-success") status" role="status">
+        <i class="bi @(IsError ? "bi-exclamation-octagon" : "bi-check-circle")"></i>
+        <span class="status-text">@Message</span>
+        <button type="button" class="btn-close" aria-label="Close" @onclick="OnDismiss"></button>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public bool IsError { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+}

@@ -1,0 +1,199 @@
+@* Drop zone plus list of selected PDFs. Files are read into memory as soon as
+   they are picked: Blazor only keeps the browser-side handles of the latest
+   selection, and this lets the user add files across several selections. *@
+
+<div class="dropzone @(IsBusy ? "is-busy" : "")">
+    <InputFile OnChange="OnFilesSelected" multiple="@Multiple" accept=".pdf,application/pdf"
+               class="dropzone-input" disabled="@IsBusy"
+               title="@(Multiple ? "Choose PDF files" : "Choose a PDF file")" />
+    @if (isLoading)
+    {
+        <span class="spinner-border text-primary mb-3" role="status"></span>
+        <p class="dropzone-title">Loading files…</p>
+    }
+    else
+    {
+        <i class="bi bi-cloud-arrow-up dropzone-icon"></i>
+        <p class="dropzone-title">@(Multiple ? "Drop PDF files here" : "Drop a PDF file here")</p>
+        <p class="dropzone-hint">or click to browse · max. @(MaxFileSize / (1024 * 1024)) MB per file</p>
+    }
+</div>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>
+            <i class="bi bi-files"></i> @(Multiple ? "Selected files" : "Selected file")
+            @if (Multiple)
+            {
+                <span class="count-pill">@Files.Count</span>
+            }
+        </h2>
+        @if (Multiple && Files.Count > 0)
+        {
+            <button class="link-btn" @onclick="ClearAll" disabled="@IsBusy">
+                <i class="bi bi-x-lg"></i> Remove all
+            </button>
+        }
+    </div>
+
+    @if (Files.Count == 0)
+    {
+        <p class="empty-state">
+            <i class="bi bi-info-circle"></i> @(Multiple ? "No files selected yet." : "No file selected yet.")
+        </p>
+    }
+    else
+    {
+        <ol class="file-list">
+            @for (var i = 0; i < Files.Count; i++)
+            {
+                var index = i;
+                var f = Files[i];
+                <li class="file-item" @key="f">
+                    @if (Multiple)
+                    {
+                        <span class="file-index">@(index + 1)</span>
+                    }
+                    <i class="bi bi-file-earmark-pdf-fill file-icon"></i>
+                    <div class="file-meta">
+                        <span class="file-name" title="@f.Name">@f.Name</span>
+                        <span class="file-size">@FormatSize(f.Data.Length)</span>
+                    </div>
+                    <div class="file-actions">
+                        @if (Multiple)
+                        {
+                            <button class="icon-btn" title="Move up" aria-label="Move up"
+                                    disabled="@(IsBusy || index == 0)" @onclick="() => Move(index, -1)">
+                                <i class="bi bi-arrow-up"></i>
+                            </button>
+                            <button class="icon-btn" title="Move down" aria-label="Move down"
+                                    disabled="@(IsBusy || index == Files.Count - 1)" @onclick="() => Move(index, 1)">
+                                <i class="bi bi-arrow-down"></i>
+                            </button>
+                        }
+                        <button class="icon-btn danger" title="Remove" aria-label="Remove"
+                                disabled="@IsBusy" @onclick="() => Remove(f)">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </div>
+                </li>
+            }
+        </ol>
+    }
+</section>
+
+@code {
+    public const long MaxFileSize = 50 * 1024 * 1024;
+    private const int MaxFilesPerSelection = 50;
+
+    /// <summary>The list this picker edits in place.</summary>
+    [Parameter, EditorRequired] public List<PdfFile> Files { get; set; } = default!;
+
+    /// <summary>Allow several files (with reordering); otherwise a new pick replaces the file.</summary>
+    [Parameter] public bool Multiple { get; set; } = true;
+
+    /// <summary>Disable all input, e.g. while the parent is processing.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Raised after the list changed.</summary>
+    [Parameter] public EventCallback FilesChanged { get; set; }
+
+    /// <summary>Raised when files are being read (true) and when done (false).</summary>
+    [Parameter] public EventCallback<bool> LoadingChanged { get; set; }
+
+    /// <summary>Raised with a message when some picked files could not be added.</summary>
+    [Parameter] public EventCallback<string> OnError { get; set; }
+
+    private bool isLoading;
+    private bool IsBusy => Disabled || isLoading;
+
+    private async Task OnFilesSelected(InputFileChangeEventArgs e)
+    {
+        await SetLoading(true);
+        var errors = new List<string>();
+        try
+        {
+            IReadOnlyList<IBrowserFile> selected;
+            try
+            {
+                selected = Multiple ? e.GetMultipleFiles(MaxFilesPerSelection) : [e.File];
+            }
+            catch (InvalidOperationException)
+            {
+                errors.Add($"Please select at most {MaxFilesPerSelection} files at once.");
+                return;
+            }
+
+            foreach (var file in selected)
+            {
+                if (!file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                {
+                    errors.Add($"{file.Name}: not a PDF file");
+                    continue;
+                }
+                if (file.Size > MaxFileSize)
+                {
+                    errors.Add($"{file.Name}: larger than {MaxFileSize / (1024 * 1024)} MB");
+                    continue;
+                }
+
+                try
+                {
+                    using var ms = new MemoryStream();
+                    await using var stream = file.OpenReadStream(MaxFileSize);
+                    await stream.CopyToAsync(ms);
+
+                    if (!Multiple) Files.Clear();
+                    Files.Add(new PdfFile(file.Name, ms.ToArray()));
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{file.Name}: {ex.Message}");
+                }
+            }
+        }
+        finally
+        {
+            await SetLoading(false);
+            await FilesChanged.InvokeAsync();
+            if (errors.Count > 0)
+            {
+                await OnError.InvokeAsync("Some files were skipped:\n" + string.Join("\n", errors));
+            }
+        }
+    }
+
+    private async Task SetLoading(bool value)
+    {
+        isLoading = value;
+        await LoadingChanged.InvokeAsync(value);
+    }
+
+    private Task Remove(PdfFile file)
+    {
+        Files.Remove(file);
+        return FilesChanged.InvokeAsync();
+    }
+
+    private Task ClearAll()
+    {
+        Files.Clear();
+        return FilesChanged.InvokeAsync();
+    }
+
+    private Task Move(int index, int delta)
+    {
+        var target = index + delta;
+        if (target < 0 || target >= Files.Count) return Task.CompletedTask;
+        (Files[index], Files[target]) = (Files[target], Files[index]);
+        return FilesChanged.InvokeAsync();
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        const double kb = 1024, mb = 1024 * 1024;
+        if (bytes >= mb) return $"{bytes / mb:0.#} MB";
+        if (bytes >= kb) return $"{bytes / kb:0.#} KB";
+        return $"{bytes} B";
+    }
+}
