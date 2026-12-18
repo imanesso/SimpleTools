@@ -1,0 +1,59 @@
+@* Score entry for one Americano match: typing one team's points fills in the other's. *@
+
+<form class="match-score" @onsubmit="Save">
+    @foreach (var isA in new[] { true, false })
+    {
+        var name = isA ? TeamA : TeamB;
+        <label class="match-team" @key="isA">
+            <span class="match-team-name">@name</span>
+            <input class="form-control points-input" type="number" inputmode="numeric" min="0" max="@MatchPoints"
+                   placeholder="–" aria-label="Points for @name"
+                   value="@(isA ? pointsA : MatchPoints - pointsA)"
+                   @oninput="e => Enter(isA, e.Value?.ToString())" />
+        </label>
+    }
+    @if (isInvalid)
+    {
+        <p class="field-error m-0" role="alert">Please enter a number from 0 to @MatchPoints.</p>
+    }
+    <div class="match-buttons">
+        <button type="submit" class="btn btn-primary" disabled="@(pointsA is null)">@ButtonText</button>
+        @if (OnCancel.HasDelegate)
+        {
+            <button type="button" class="btn btn-ghost" @onclick="OnCancel">Cancel</button>
+        }
+    </div>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public string TeamA { get; set; } = "";
+    [Parameter, EditorRequired] public string TeamB { get; set; } = "";
+    [Parameter, EditorRequired] public int MatchPoints { get; set; }
+    [Parameter] public int? InitialPointsA { get; set; }
+    [Parameter] public string ButtonText { get; set; } = "Save";
+
+    /// <summary>Raised with the points of team A.</summary>
+    [Parameter] public EventCallback<int> OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private int? pointsA;
+    private bool isInvalid;
+
+    protected override void OnInitialized() => pointsA = InitialPointsA;
+
+    private void Enter(bool isA, string? text)
+    {
+        isInvalid = false;
+        if (int.TryParse(text, out var points) && points >= 0 && points <= MatchPoints)
+        {
+            pointsA = isA ? points : MatchPoints - points;
+        }
+        else
+        {
+            pointsA = null;
+            isInvalid = !string.IsNullOrWhiteSpace(text);
+        }
+    }
+
+    private Task Save() => pointsA is int points ? OnSave.InvokeAsync(points) : Task.CompletedTask;
+}

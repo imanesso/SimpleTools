@@ -24,60 +24,9 @@
     }
     else
     {
-        <section class="panel">
-            <div class="panel-header">
-                <h2><i class="bi bi-people"></i> Players <span class="count-pill">@game.Players.Count</span></h2>
-            </div>
-
-            <form class="add-player" @onsubmit="AddPlayer">
-                <input class="form-control" placeholder="Player name" aria-label="Player name"
-                       maxlength="@MinigolfGame.MaxNameLength" disabled="@(!game.CanAddPlayer)"
-                       @bind="newPlayerName" @bind:event="oninput" />
-                <button type="submit" class="btn btn-primary" disabled="@(!game.CanAddPlayer)">
-                    <i class="bi bi-person-plus"></i> Add
-                </button>
-            </form>
-
-            @if (playerError is not null)
-            {
-                <p class="field-error" role="alert">@playerError</p>
-            }
-
-            @if (game.Players.Count == 0)
-            {
-                <p class="empty-state"><i class="bi bi-info-circle"></i> Add the players to start the round.</p>
-            }
-            else
-            {
-                <ol class="file-list">
-                    @for (var i = 0; i < game.Players.Count; i++)
-                    {
-                        var index = i;
-                        var p = game.Players[i];
-                        <li class="file-item" @key="p.Id">
-                            <span class="file-index">@(index + 1)</span>
-                            <input class="player-name-input" value="@p.Name" aria-label="Name of player @(index + 1)"
-                                   maxlength="@MinigolfGame.MaxNameLength" @key="renameEpoch"
-                                   @onchange="e => RenamePlayer(p, e.Value?.ToString())" />
-                            <div class="file-actions">
-                                <button class="icon-btn" title="Move up" aria-label="Move @p.Name up"
-                                        disabled="@(index == 0)" @onclick="() => MovePlayer(p, -1)">
-                                    <i class="bi bi-arrow-up"></i>
-                                </button>
-                                <button class="icon-btn" title="Move down" aria-label="Move @p.Name down"
-                                        disabled="@(index == game.Players.Count - 1)" @onclick="() => MovePlayer(p, 1)">
-                                    <i class="bi bi-arrow-down"></i>
-                                </button>
-                                <button class="icon-btn danger" title="Remove" aria-label="Remove @p.Name"
-                                        @onclick="() => RemovePlayer(p)">
-                                    <i class="bi bi-trash3"></i>
-                                </button>
-                            </div>
-                        </li>
-                    }
-                </ol>
-            }
-        </section>
+        <PlayerList TPlayer="MinigolfPlayer" Players="game.Players" MaxPlayers="MinigolfGame.MaxPlayers"
+                    Changed="SaveAsync" ConfirmRemove="ConfirmRemoveAsync"
+                    EmptyText="Add the players to start the round." />
 
         <section class="panel settings">
             <div class="setting">
@@ -260,10 +209,7 @@
 @code {
     private MinigolfGame? game;
     private IReadOnlyList<MinigolfStanding> standings = [];
-    private string newPlayerName = "";
-    private string? playerError;
     private string? saveError;
-    private int renameEpoch;
     private ElementReference holeHeading;
 
     protected override async Task OnInitializedAsync()
@@ -283,40 +229,9 @@
 
     private ValueTask<bool> ConfirmAsync(string message) => JS.InvokeAsync<bool>("confirm", message);
 
-    private async Task AddPlayer()
-    {
-        playerError = game!.AddPlayer(newPlayerName);
-        if (playerError is null)
-        {
-            newPlayerName = "";
-            await SaveAsync();
-        }
-    }
-
-    private async Task RenamePlayer(MinigolfPlayer player, string? name)
-    {
-        playerError = game!.RenamePlayer(player, name);
-        renameEpoch++; // redraw the inputs: show the cleaned-up name, or the old one after an error
-        if (playerError is null) await SaveAsync();
-    }
-
-    private async Task MovePlayer(MinigolfPlayer player, int delta)
-    {
-        game!.MovePlayer(player, delta);
-        await SaveAsync();
-    }
-
-    private async Task RemovePlayer(MinigolfPlayer player)
-    {
-        if (game!.HolesPlayed(player) > 0
-            && !await ConfirmAsync($"Remove {player.Name}? Their scores will be deleted."))
-        {
-            return;
-        }
-        game.RemovePlayer(player);
-        playerError = null;
-        await SaveAsync();
-    }
+    private async Task<bool> ConfirmRemoveAsync(MinigolfPlayer player) =>
+        game!.HolesPlayed(player) == 0
+        || await ConfirmAsync($"Remove {player.Name}? Their scores will be deleted.");
 
     private async Task ChangeHoles(int holes)
     {

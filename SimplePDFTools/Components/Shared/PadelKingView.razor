@@ -1,0 +1,117 @@
+@* The running King of the Court: scoreboard, queue and ranking. *@
+@{
+    var match = Game.Matches[^1];
+    var rules = Session.Rules;
+    var score = PadelScore.Count(match.Rallies, rules);
+}
+
+<section class="panel">
+    <div class="panel-header">
+        <h2><i class="bi bi-play-circle"></i> Match @Game.Matches.Count</h2>
+        <button class="btn btn-ghost" disabled="@(!Game.CanUndo)" @onclick="UndoAsync">
+            <i class="bi bi-arrow-counterclockwise"></i> Undo
+        </button>
+    </div>
+
+    <div class="scoreboard">
+        @foreach (var side in new[] { PadelSide.Kings, PadelSide.Challengers })
+        {
+            var team = Session.TeamName(match.Team(side));
+            <button class="score-side @(side == PadelSide.Kings ? "kings" : "") @(score.Winner == side ? "won" : "")" @key="side"
+                    disabled="@(score.Winner is not null)" aria-label="Point for @team" @onclick="() => RallyAsync(side)">
+                <span class="side-label">@(side == PadelSide.Kings ? "Kings" : "Challengers")</span>
+                <span class="side-team">@team</span>
+                <span class="side-points">@(score.Winner is null ? score.PointsLabel(side, rules) : score.Games(side))</span>
+                <span class="side-games">
+                    @if (score.Winner is not null)
+                    {
+                        <text>@(score.Games(side) == 1 ? "game" : "games")</text>
+                    }
+                    else if (rules.BestOfThree)
+                    {
+                        <text>Games: @score.Games(side)</text>
+                    }
+                </span>
+            </button>
+        }
+    </div>
+
+    @if (score.Winner is { } winner)
+    {
+        <div class="alert alert-success status mt-3 mb-3" role="status">
+            <i class="bi bi-trophy-fill"></i>
+            <span class="status-text"><strong>@Session.TeamName(match.Team(winner))</strong> @(winner == PadelSide.Kings ? "stay kings!" : "are the new kings!")</span>
+        </div>
+        <button class="btn btn-primary w-100" @onclick="NextAsync">Next match <i class="bi bi-arrow-right"></i></button>
+    }
+    else
+    {
+        <p class="hint">
+            @if (score.IsDeuce(rules))
+            {
+                <strong>@(rules.Advantage ? "Deuce." : "40-40: the next point wins the game.")</strong>
+            }
+            Tap the team that won the rally. @rules.Describe().
+        </p>
+    }
+</section>
+
+@if (match.Waiting.Count > 0)
+{
+    <section class="panel">
+        <div class="panel-header">
+            <h2><i class="bi bi-hourglass-split"></i> Waiting</h2>
+        </div>
+        <ol class="queue">
+            @foreach (var pair in match.Waiting.Chunk(2))
+            {
+                <li>@Session.TeamName(pair)</li>
+            }
+        </ol>
+    </section>
+}
+
+<section class="panel">
+    <div class="panel-header">
+        <h2><i class="bi bi-trophy"></i> Ranking</h2>
+    </div>
+    <ol class="standings">
+        @foreach (var s in Game.GetStandings(Session.Players, rules))
+        {
+            <li class="standing @(s.Place == 1 ? "first" : "")" @key="s.Player.Id">
+                <span class="place">@(s.Place?.ToString() ?? "–")</span>
+                <span class="standing-player">
+                    <span class="standing-name">@s.Player.Name</span>
+                    <span class="score-sub">@s.Played played · games @(s.GameDifference > 0 ? "+" : "")@s.GameDifference</span>
+                </span>
+                <span class="standing-total">@s.Points</span>
+            </li>
+        }
+    </ol>
+    <p class="hint">1 point for every match won, as kings or challengers. Equal points are split by games won minus games lost.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PadelSession Session { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private PadelKing Game => Session.King;
+
+    private Task RallyAsync(PadelSide side)
+    {
+        Game.AddRally(side, Session.Rules);
+        return Changed.InvokeAsync();
+    }
+
+    private Task NextAsync()
+    {
+        Game.NextMatch(Session.Players, Session.Rules);
+        return Changed.InvokeAsync();
+    }
+
+    private Task UndoAsync()
+    {
+        Game.Undo(Session.Players, Session.Rules);
+        return Changed.InvokeAsync();
+    }
+}

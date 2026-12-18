@@ -1,0 +1,131 @@
+@* Player panel used by all games: add, rename, reorder and remove players.
+   Edits the given list in place and raises Changed afterwards. *@
+@typeparam TPlayer where TPlayer : class, IGamePlayer, new()
+
+<section class="panel">
+    <div class="panel-header">
+        <h2><i class="bi bi-people"></i> Players <span class="count-pill">@Players.Count</span></h2>
+    </div>
+
+    <form class="add-player" @onsubmit="Add">
+        <input class="form-control" placeholder="Player name" aria-label="Player name"
+               maxlength="@PlayerRoster.MaxNameLength" disabled="@IsFull"
+               @bind="newName" @bind:event="oninput" />
+        <button type="submit" class="btn btn-primary" disabled="@IsFull">
+            <i class="bi bi-person-plus"></i> Add
+        </button>
+    </form>
+
+    @if ((error ?? Error) is { } message)
+    {
+        <p class="field-error" role="alert">@message</p>
+    }
+
+    @if (Players.Count == 0)
+    {
+        <p class="empty-state"><i class="bi bi-info-circle"></i> @EmptyText</p>
+    }
+    else
+    {
+        <ol class="file-list">
+            @for (var i = 0; i < Players.Count; i++)
+            {
+                var index = i;
+                var p = Players[i];
+                <li class="file-item" @key="p.Id">
+                    <span class="file-index">@(index + 1)</span>
+                    <input class="player-name-input" value="@p.Name" aria-label="Name of player @(index + 1)"
+                           maxlength="@PlayerRoster.MaxNameLength" @key="renameEpoch"
+                           @onchange="e => Rename(p, e.Value?.ToString())" />
+                    <div class="file-actions">
+                        @if (RowActions is not null)
+                        {
+                            @RowActions(p)
+                        }
+                        @if (CanReorder)
+                        {
+                            <button class="icon-btn" title="Move up" aria-label="Move @p.Name up"
+                                    disabled="@(index == 0)" @onclick="() => Move(p, -1)">
+                                <i class="bi bi-arrow-up"></i>
+                            </button>
+                            <button class="icon-btn" title="Move down" aria-label="Move @p.Name down"
+                                    disabled="@(index == Players.Count - 1)" @onclick="() => Move(p, 1)">
+                                <i class="bi bi-arrow-down"></i>
+                            </button>
+                        }
+                        @if (CanRemove(p))
+                        {
+                            <button class="icon-btn danger" title="Remove" aria-label="Remove @p.Name"
+                                    @onclick="() => Remove(p)">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+    }
+
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<TPlayer> Players { get; set; } = default!;
+    [Parameter, EditorRequired] public int MaxPlayers { get; set; }
+
+    /// <summary>Raised after the list or a name changed.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>Asked before removing a player; return false to keep them.</summary>
+    [Parameter] public Func<TPlayer, Task<bool>>? ConfirmRemove { get; set; }
+
+    [Parameter] public Func<TPlayer, bool> CanRemove { get; set; } = _ => true;
+    [Parameter] public bool CanReorder { get; set; } = true;
+    [Parameter] public string EmptyText { get; set; } = "No players yet.";
+
+    /// <summary>An extra message from the page, shown like the list's own errors.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Extra buttons for each player.</summary>
+    [Parameter] public RenderFragment<TPlayer>? RowActions { get; set; }
+
+    /// <summary>Shown below the list.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string newName = "";
+    private string? error;
+    private int renameEpoch;
+
+    private bool IsFull => Players.Count >= MaxPlayers;
+
+    private async Task Add()
+    {
+        error = PlayerRoster.Add(Players, newName, MaxPlayers);
+        if (error is null)
+        {
+            newName = "";
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task Rename(TPlayer player, string? name)
+    {
+        error = PlayerRoster.Rename(Players, player, name);
+        renameEpoch++; // redraw the inputs: show the cleaned-up name, or the old one after an error
+        if (error is null) await Changed.InvokeAsync();
+    }
+
+    private async Task Move(TPlayer player, int delta)
+    {
+        PlayerRoster.Move(Players, player, delta);
+        await Changed.InvokeAsync();
+    }
+
+    private async Task Remove(TPlayer player)
+    {
+        if (ConfirmRemove is not null && !await ConfirmRemove(player)) return;
+        Players.Remove(player);
+        error = null;
+        await Changed.InvokeAsync();
+    }
+}

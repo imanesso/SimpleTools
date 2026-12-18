@@ -10,7 +10,6 @@ public sealed class MinigolfGame
     public const int MaxStrokeLimit = 12;
     public const int DefaultStrokeLimit = 7;
     public const int MaxPlayers = 12;
-    public const int MaxNameLength = 30;
 
     public List<MinigolfPlayer> Players { get; set; } = [];
 
@@ -21,41 +20,6 @@ public sealed class MinigolfGame
 
     /// <summary>The hole shown for score entry (1-based).</summary>
     public int CurrentHole { get; set; } = 1;
-
-    public bool CanAddPlayer => Players.Count < MaxPlayers;
-
-    /// <summary>Adds a player; returns an error message, or null on success.</summary>
-    public string? AddPlayer(string? name)
-    {
-        var clean = CleanName(name);
-        if (clean.Length == 0) return "Please enter a name.";
-        if (!CanAddPlayer) return $"A game can have at most {MaxPlayers} players.";
-        if (IsNameTaken(clean, except: null)) return $"There is already a player called \"{clean}\".";
-
-        Players.Add(new MinigolfPlayer { Name = clean });
-        return null;
-    }
-
-    /// <summary>Renames a player; returns an error message, or null on success.</summary>
-    public string? RenamePlayer(MinigolfPlayer player, string? name)
-    {
-        var clean = CleanName(name);
-        if (clean.Length == 0) return "A player needs a name.";
-        if (IsNameTaken(clean, except: player)) return $"There is already a player called \"{clean}\".";
-
-        player.Name = clean;
-        return null;
-    }
-
-    public void RemovePlayer(MinigolfPlayer player) => Players.Remove(player);
-
-    public void MovePlayer(MinigolfPlayer player, int delta)
-    {
-        var index = Players.IndexOf(player);
-        var target = index + delta;
-        if (index < 0 || target < 0 || target >= Players.Count) return;
-        (Players[index], Players[target]) = (Players[target], Players[index]);
-    }
 
     public int? GetScore(MinigolfPlayer player, int hole) =>
         player.Scores.TryGetValue(hole, out var strokes) ? strokes : null;
@@ -170,7 +134,7 @@ public sealed class MinigolfGame
         Players.RemoveAll(p => p is null);
         foreach (var player in Players)
         {
-            player.Name = CleanName(player.Name);
+            player.Name = PlayerRoster.CleanName(player.Name);
             player.Scores ??= [];
             foreach (var hole in player.Scores.Keys.Where(h => h < 1).ToList()) player.Scores.Remove(hole);
             foreach (var (hole, strokes) in player.Scores.Where(s => s.Value <= 0).ToList()) player.Scores.Remove(hole);
@@ -179,18 +143,9 @@ public sealed class MinigolfGame
         SetStrokeLimit(StrokeLimit);
         GoToHole(CurrentHole);
     }
-
-    private bool IsNameTaken(string name, MinigolfPlayer? except) =>
-        Players.Any(p => p != except && string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase));
-
-    private static string CleanName(string? name)
-    {
-        var clean = string.Join(' ', (name ?? "").Split(default(char[]), StringSplitOptions.RemoveEmptyEntries));
-        return clean.Length > MaxNameLength ? clean[..MaxNameLength].TrimEnd() : clean;
-    }
 }
 
-public sealed class MinigolfPlayer
+public sealed class MinigolfPlayer : IGamePlayer
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";

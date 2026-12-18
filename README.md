@@ -9,15 +9,17 @@ Tools:
 - **Merge PDFs**: combine several PDF files into a single document, in the order you choose.
 - **Split PDF**: save every page of a PDF as its own file, downloaded together as a ZIP archive.
 - **Minigolf**: keep score for a round of minigolf, with any number of holes, a stroke limit and a live ranking.
+- **Padel**: run an Americano or King of the Court for 4 to 12 players on one court.
 
-The whole app runs in your browser. **Nothing is uploaded**: PDFs are processed on your own device, and the minigolf game is saved only in your browser.
+The whole app runs in your browser. **Nothing is uploaded**: PDFs are processed on your own device, and games are saved only in your browser.
 
 ## Features
 
 - Left sidebar to switch between tools; it collapses into a menu button on small screens
 - PDFs: drag-and-drop or click to browse, add files across several selections and reorder them before merging
 - Minigolf: hole-by-hole score entry with big + / − buttons for phones, a full scorecard, and a ranking where equal totals share a place
-- The minigolf game survives a page reload
+- Padel: fair match planning with changing partners (Americano), or a 15-30-40 scoreboard with a queue and undo (King of the Court)
+- Games survive a page reload
 - Clear status messages, with the reason when something is skipped or fails
 - Dark theme
 - No server needed: hosted as static files on GitHub Pages
@@ -49,10 +51,17 @@ Then open <https://localhost:7018> (or <http://localhost:5143> with the `http` p
 | Merge PDFs | `/merge-pdf` | `merged.pdf`, with the files in the order shown in the list |
 | Split PDF | `/split-pdf` | `<file name>-pages.zip`, containing `page-1.pdf`, `page-2.pdf`, … |
 | Minigolf | `/minigolf` | A scorecard with totals and a ranking, saved in the browser |
+| Padel | `/padel` | Match planning or a live scoreboard, with a ranking, saved in the browser |
 
 PDF limits: up to 50 MB per file and 50 files per selection. Only `.pdf` files are accepted. Very large files depend on the memory of the device you use.
 
 Minigolf rules: up to 12 players and 1–36 holes (18 by default). The stroke limit per hole is 7 by default and can be set from 3 to 12; a hole can't be scored higher than the limit. Fewest strokes wins. **New game** clears the scores but keeps the players and settings.
+
+Padel rules:
+
+- **Americano** (4–12 players): every match shares out a fixed number of points (24 by default), and each player gets their team's points. Whoever has played least is always next; after that, the app prefers new partners, then new opponents and enough rest. The ranking uses the average per match.
+- **King of the Court** (5–12 players): one game or best of three games, counted 15-30-40 with or without AD, or in simple points. Winners stay as kings, losers go to the back of the queue. Every match won is worth 1 point, for kings and challengers. An even number of players keeps fixed pairs; with an odd number the partners change.
+- Players can join late or pause at any time, as long as four are left to play.
 
 The first visit downloads the .NET runtime (about 3 MB compressed). The PDF libraries (another 0.8 MB) are only downloaded when a PDF tool is opened. After that the browser caches everything.
 
@@ -80,14 +89,19 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 ├── Components/
 │   ├── App.razor                    Router and "page not found" view
 │   ├── Layout/                      MainLayout (sidebar + content) and NavMenu
-│   ├── Pages/                       Home, MergePdf, SplitPdf, Minigolf
-│   └── Shared/                      PdfFilePicker, PdfLibraryLoader and StatusAlert, used by the tools
+│   ├── Pages/                       Home, MergePdf, SplitPdf, Minigolf, Padel
+│   └── Shared/                      Parts used by the pages: PDF file picker and loader, player list, padel views, status message
 ├── Models/
 │   ├── PdfFile.cs                   A picked PDF held in memory
-│   └── MinigolfGame.cs              Players, scores, stroke limit, totals and ranking
+│   ├── MinigolfGame.cs              Minigolf: scores, stroke limit, totals and ranking
+│   ├── PlayerRoster.cs              Adding, renaming and ordering players, for all games
+│   ├── PadelSession.cs              Padel: players, settings and the running game
+│   ├── PadelAmericano.cs            Americano: match planning and ranking
+│   ├── PadelKing.cs                 King of the Court: queue, undo and ranking
+│   └── PadelScore.cs                Counting rallies: 15-30-40, AD, games
 ├── Services/
 │   ├── PdfService.cs                Merge and split logic (PdfSharpCore)
-│   └── GameStorage.cs               Saves the minigolf game in the browser (localStorage)
+│   └── GameStorage.cs               Saves the games in the browser (localStorage)
 └── wwwroot/                         index.html, app.css (theme), pdf-download.js, Bootstrap
 ```
 

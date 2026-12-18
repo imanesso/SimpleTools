@@ -1,0 +1,94 @@
+@* The running Americano: current match, ranking and results. *@
+
+@if (Game.Current is { } current)
+{
+    <section class="panel">
+        <div class="panel-header">
+            <h2><i class="bi bi-play-circle"></i> Match @Game.Matches.Count</h2>
+            <span class="text-muted">@Session.MatchPoints points</span>
+        </div>
+        <PadelAmericanoScore @key="current" TeamA="@Session.TeamName(current.TeamA)" TeamB="@Session.TeamName(current.TeamB)"
+                             MatchPoints="Session.MatchPoints" ButtonText="Save and show next match" OnSave="FinishAsync" />
+        @{ var resting = Session.Players.Where(p => !p.Paused && !current.Contains(p.Id)).Select(p => p.Name).ToList(); }
+        @if (resting.Count > 0)
+        {
+            <p class="hint"><i class="bi bi-cup-hot"></i> Resting: <strong>@string.Join(", ", resting)</strong></p>
+        }
+    </section>
+}
+
+<section class="panel">
+    <div class="panel-header">
+        <h2><i class="bi bi-trophy"></i> Ranking</h2>
+    </div>
+    <ol class="standings">
+        @foreach (var s in Game.GetStandings(Session.Players, Session.MatchPoints))
+        {
+            <li class="standing @(s.Place == 1 ? "first" : "")" @key="s.Player.Id">
+                <span class="place">@(s.Place?.ToString() ?? "–")</span>
+                <span class="standing-player">
+                    <span class="standing-name">@s.Player.Name</span>
+                    <span class="score-sub">@s.Total points · @s.Played @(s.Played == 1 ? "match" : "matches")</span>
+                </span>
+                <span class="standing-total">@s.Average.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</span>
+            </li>
+        }
+    </ol>
+    <p class="hint">Sorted by average points per match, because not everyone has played equally often.</p>
+</section>
+
+@if (Game.Finished.Any())
+{
+    <section class="panel">
+        <div class="panel-header">
+            <h2><i class="bi bi-list-ol"></i> Results</h2>
+        </div>
+        <ol class="results">
+            @for (var i = Game.Matches.Count - 1; i >= 0; i--)
+            {
+                var match = Game.Matches[i];
+                var number = i + 1;
+                if (match.PointsA is not int points) continue;
+                <li @key="match">
+                    @if (editing == match)
+                    {
+                        <PadelAmericanoScore TeamA="@Session.TeamName(match.TeamA)" TeamB="@Session.TeamName(match.TeamB)"
+                                             MatchPoints="Session.MatchPoints" InitialPointsA="points"
+                                             OnSave="p => CorrectAsync(match, p)" OnCancel="() => editing = null" />
+                    }
+                    else
+                    {
+                        <button class="result" title="Correct this result" @onclick="() => editing = match">
+                            <span class="file-index">@number</span>
+                            <span class="result-team @(points * 2 > Session.MatchPoints ? "won" : "")">@Session.TeamName(match.TeamA)</span>
+                            <span class="result-score">@points : @(Session.MatchPoints - points)</span>
+                            <span class="result-team @(points * 2 < Session.MatchPoints ? "won" : "")">@Session.TeamName(match.TeamB)</span>
+                        </button>
+                    }
+                </li>
+            }
+        </ol>
+        <p class="hint">Tap a result to correct it.</p>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public PadelSession Session { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private PadelAmericanoMatch? editing;
+    private PadelAmericano Game => Session.Americano;
+
+    private Task FinishAsync(int pointsA)
+    {
+        Game.FinishCurrent(pointsA, Session.Players);
+        return Changed.InvokeAsync();
+    }
+
+    private Task CorrectAsync(PadelAmericanoMatch match, int pointsA)
+    {
+        match.PointsA = pointsA;
+        editing = null;
+        return Changed.InvokeAsync();
+    }
+}

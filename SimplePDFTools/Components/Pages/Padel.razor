@@ -1,0 +1,210 @@
+@page "/padel"
+@inject GameStorage Storage
+@inject IJSRuntime JS
+
+<PageTitle>Padel - Simple Tools</PageTitle>
+
+<div class="tools-page">
+    <header class="page-header page-header-row">
+        <div>
+            <h1><span class="page-icon padel"><i class="bi bi-trophy-fill"></i></span> Padel</h1>
+            @if (session is { Started: true })
+            {
+                <p class="text-muted">@(session.Mode == PadelMode.King ? "King of the Court" : "Americano")</p>
+            }
+            else
+            {
+                <p class="text-muted">Run an Americano or King of the Court on one court. Everything is saved in this browser.</p>
+            }
+        </div>
+        @if (session is { Started: true })
+        {
+            <button class="btn btn-ghost" @onclick="NewSession">
+                <i class="bi bi-arrow-counterclockwise"></i> New session
+            </button>
+        }
+    </header>
+
+    @if (session is null)
+    {
+        <div class="panel empty-state"><span class="spinner-border spinner-border-sm"></span> Loading your session…</div>
+    }
+    else if (!session.Started)
+    {
+        <section class="panel">
+            <div class="panel-header">
+                <h2><i class="bi bi-sliders"></i> Game</h2>
+            </div>
+            <div class="mode-cards">
+                <button class="mode-card @(session.Mode == PadelMode.Americano ? "active" : "")" aria-pressed="@(session.Mode == PadelMode.Americano ? "true" : "false")"
+                        @onclick="() => SetAsync(s => s.Mode = PadelMode.Americano)">
+                    <strong>Americano</strong>
+                    <span>New partner every match. Everyone collects points for themselves.</span>
+                </button>
+                <button class="mode-card @(session.Mode == PadelMode.King ? "active" : "")" aria-pressed="@(session.Mode == PadelMode.King ? "true" : "false")"
+                        @onclick="() => SetAsync(s => s.Mode = PadelMode.King)">
+                    <strong>King of the Court</strong>
+                    <span>Winners stay on court, losers go to the back of the queue.</span>
+                </button>
+            </div>
+
+            <div class="settings">
+                @if (session.Mode == PadelMode.Americano)
+                {
+                    <div class="setting">
+                        <span class="setting-label">Points per match</span>
+                        <div class="setting-controls">
+                            @Stepper(session.MatchPoints, PadelSession.MinMatchPoints, PadelSession.MaxMatchPoints, "points per match", (s, v) => s.MatchPoints = v)
+                            @foreach (var preset in new[] { 16, 24, 32 })
+                            {
+                                @Choice(preset.ToString(), session.MatchPoints == preset, s => s.MatchPoints = preset)
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="setting">
+                        <span class="setting-label">Match</span>
+                        <div class="setting-controls">
+                            @Choice("1 game", !session.Rules.BestOfThree, s => s.Rules.BestOfThree = false)
+                            @Choice("Best of 3 games", session.Rules.BestOfThree, s => s.Rules.BestOfThree = true)
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span class="setting-label">Counting</span>
+                        <div class="setting-controls">
+                            @Choice("15-30-40", session.Rules.TennisCounting, s => s.Rules.TennisCounting = true)
+                            @Choice("1, 2, 3…", !session.Rules.TennisCounting, s => s.Rules.TennisCounting = false)
+                        </div>
+                    </div>
+                    @if (session.Rules.TennisCounting)
+                    {
+                        <div class="setting">
+                            <span class="setting-label">At 40-40</span>
+                            <div class="setting-controls">
+                                @Choice("Without AD", !session.Rules.Advantage, s => s.Rules.Advantage = false)
+                                @Choice("With AD", session.Rules.Advantage, s => s.Rules.Advantage = true)
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="setting">
+                            <span class="setting-label">Points to win a game</span>
+                            <div class="setting-controls">
+                                @Stepper(session.Rules.PointsPerGame, PadelRules.MinPointsPerGame, PadelRules.MaxPointsPerGame, "points to win a game", (s, v) => s.Rules.PointsPerGame = v)
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </section>
+
+        <PlayerList TPlayer="PadelPlayer" Players="session.Players" MaxPlayers="PadelSession.MaxPlayers"
+                    Changed="SaveAsync" EmptyText="@($"Add {session.MinPlayers} to {PadelSession.MaxPlayers} players.")">
+            @if (session.Mode == PadelMode.King && session.Players.Count >= session.MinPlayers)
+            {
+                <p class="hint">
+                    Players 1 and 2 start as kings against 3 and 4.
+                    @(session.Players.Count % 2 == 0
+                        ? "Pairs stay together: 1 and 2, 3 and 4, and so on. Use the arrows to change them."
+                        : "With an odd number, partners change by themselves.")
+                </p>
+            }
+        </PlayerList>
+
+        <div class="tool-actions">
+            <p class="text-muted mb-0">
+                @(session.Players.Count < session.MinPlayers
+                    ? $"Add at least {session.MinPlayers} players to start."
+                    : $"{session.Players.Count} players, ready to go.")
+            </p>
+            <button class="btn btn-primary btn-lg" disabled="@(session.Players.Count < session.MinPlayers)" @onclick="() => SetAsync(s => s.Start())">
+                <i class="bi bi-play-fill"></i> Start
+            </button>
+        </div>
+    }
+    else
+    {
+        @if (session.Mode == PadelMode.King)
+        {
+            <PadelKingView Session="session" Changed="SaveAsync" />
+        }
+        else
+        {
+            <PadelAmericanoView Session="session" Changed="SaveAsync" />
+        }
+
+        <PlayerList TPlayer="PadelPlayer" Players="session.Players" MaxPlayers="PadelSession.MaxPlayers"
+                    Changed="PlayersChangedAsync" CanReorder="false" Error="@pauseError"
+                    CanRemove="p => session.CanRemove(p) && (p.Paused || session.Players.Count(x => !x.Paused) > PadelSession.PlayersOnCourt)">
+            <RowActions Context="p">
+                <button class="chip pause-chip @(p.Paused ? "paused" : "")" aria-label="@(p.Paused ? $"Bring {p.Name} back" : $"Pause {p.Name}")"
+                        @onclick="() => TogglePauseAsync(p)">
+                    <i class="bi @(p.Paused ? "bi-play-fill" : "bi-pause-fill")"></i> @(p.Paused ? "Back in" : "Pause")
+                </button>
+            </RowActions>
+            <ChildContent>
+                <p class="hint">Someone leaves or takes a break? Pause them: their results stay, and they aren't put on court.</p>
+            </ChildContent>
+        </PlayerList>
+    }
+
+    <StatusAlert Message="@saveError" IsError="true" OnDismiss="() => saveError = null" />
+</div>
+
+@code {
+    private PadelSession? session;
+    private string? saveError;
+    private string? pauseError;
+
+    protected override async Task OnInitializedAsync() => session = await Storage.LoadPadelAsync();
+
+    private async Task SaveAsync()
+    {
+        pauseError = null;
+        saveError = await Storage.SavePadelAsync(session!)
+            ? null
+            : "This browser didn't allow saving (private mode or storage full?). The game works, but a reload will lose it.";
+    }
+
+    private Task SetAsync(Action<PadelSession> change)
+    {
+        change(session!);
+        return SaveAsync();
+    }
+
+    private Task PlayersChangedAsync() => SetAsync(s => s.SyncPlayers());
+
+    private async Task TogglePauseAsync(PadelPlayer player)
+    {
+        var error = session!.TogglePause(player);
+        await SaveAsync();
+        pauseError = error;
+    }
+
+    private async Task NewSession()
+    {
+        if (session!.HasResults && !await JS.InvokeAsync<bool>("confirm",
+                "Start a new session? All results are deleted; players and settings stay."))
+        {
+            return;
+        }
+        await SetAsync(s => s.Reset());
+    }
+
+    private RenderFragment Choice(string text, bool active, Action<PadelSession> change) =>
+        @<button class="chip @(active ? "active" : "")" aria-pressed="@(active ? "true" : "false")" @onclick="() => SetAsync(change)">@text</button>;
+
+    private RenderFragment Stepper(int value, int min, int max, string what, Action<PadelSession, int> change) =>
+        @<div class="stepper">
+            <button class="step-btn" aria-label="Fewer @what" disabled="@(value <= min)" @onclick="() => SetAsync(s => change(s, value - 1))">
+                <i class="bi bi-dash-lg"></i>
+            </button>
+            <span class="step-value">@value</span>
+            <button class="step-btn" aria-label="More @what" disabled="@(value >= max)" @onclick="() => SetAsync(s => change(s, value + 1))">
+                <i class="bi bi-plus-lg"></i>
+            </button>
+        </div>;
+}
