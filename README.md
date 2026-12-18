@@ -54,7 +54,7 @@ PDF limits: up to 50 MB per file and 50 files per selection. Only `.pdf` files a
 
 Minigolf rules: up to 12 players and 1–36 holes (18 by default). The stroke limit per hole is 7 by default and can be set from 3 to 12; a hole can't be scored higher than the limit. Fewest strokes wins. **New game** clears the scores but keeps the players and settings.
 
-The first visit downloads the .NET runtime (a few MB); after that the browser caches it.
+The first visit downloads the .NET runtime (about 3 MB compressed). The PDF libraries (another 0.8 MB) are only downloaded when a PDF tool is opened. After that the browser caches everything.
 
 ## Deployment (GitHub Pages)
 
@@ -81,7 +81,7 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 │   ├── App.razor                    Router and "page not found" view
 │   ├── Layout/                      MainLayout (sidebar + content) and NavMenu
 │   ├── Pages/                       Home, MergePdf, SplitPdf, Minigolf
-│   └── Shared/                      PdfFilePicker and StatusAlert, used by the tools
+│   └── Shared/                      PdfFilePicker, PdfLibraryLoader and StatusAlert, used by the tools
 ├── Models/
 │   ├── PdfFile.cs                   A picked PDF held in memory
 │   └── MinigolfGame.cs              Players, scores, stroke limit, totals and ranking
@@ -98,6 +98,8 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 3. Optionally add a card for it on `Components/Pages/Home.razor`.
 
 Use relative links (`href="your-tool"`, not `href="/your-tool"`), so they keep working under `/SimpleTools/` on GitHub Pages.
+
+If the tool works with PDFs, wrap its content in `<PdfLibraryLoader>` (see `MergePdf.razor`). It downloads the PDF libraries when the page is opened; without it, PDF code fails because the libraries aren't loaded.
 
 ## Built with
 

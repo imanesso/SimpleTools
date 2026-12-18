@@ -4,6 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The app is English only; skip translated library messages. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +17,14 @@
   <ItemGroup>
     <!-- PdfSharpCore reads PDF dictionary metadata via reflection; keep it intact when publishing trims unused code. -->
     <TrimmerRootAssembly Include="PdfSharpCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Only downloaded when a PDF tool is opened, see Components/Shared/PdfLibraryLoader.razor. -->
+    <BlazorWebAssemblyLazyLoad Include="PdfSharpCore.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="SixLabors.ImageSharp.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="SixLabors.Fonts.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="ICSharpCode.SharpZipLib.wasm" />
   </ItemGroup>
 
 </Project>

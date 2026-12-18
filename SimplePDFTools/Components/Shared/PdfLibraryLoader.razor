@@ -1,0 +1,61 @@
+@* Wrap the content of every PDF tool in this component. It downloads the PDF
+   libraries the first time one is opened, so the other pages start without them.
+   The file names must match the BlazorWebAssemblyLazyLoad items in SimpleTools.csproj. *@
+@using Microsoft.AspNetCore.Components.WebAssembly.Services
+@inject LazyAssemblyLoader AssemblyLoader
+@inject ILogger<PdfLibraryLoader> Logger
+
+@if (isLoaded)
+{
+    @ChildContent
+}
+else if (hasFailed)
+{
+    <div class="alert alert-danger status" role="alert">
+        <i class="bi bi-exclamation-octagon"></i>
+        <span class="status-text">The PDF tools could not be loaded. Check your internet connection and try again.</span>
+    </div>
+    <button class="btn btn-primary" @onclick="LoadAsync">
+        <i class="bi bi-arrow-clockwise"></i> Try again
+    </button>
+}
+else
+{
+    <div class="panel empty-state" role="status">
+        <span class="spinner-border spinner-border-sm"></span> Loading PDF tools…
+    </div>
+}
+
+@code {
+    private static readonly string[] PdfAssemblies =
+    [
+        "PdfSharpCore.wasm",
+        "SixLabors.ImageSharp.wasm",
+        "SixLabors.Fonts.wasm",
+        "ICSharpCode.SharpZipLib.wasm",
+    ];
+
+    // Static: once downloaded, the libraries stay loaded until the page is reloaded.
+    private static bool isLoaded;
+
+    private bool hasFailed;
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    protected override Task OnInitializedAsync() => isLoaded ? Task.CompletedTask : LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        hasFailed = false;
+        try
+        {
+            await AssemblyLoader.LoadAssembliesAsync(PdfAssemblies);
+            isLoaded = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Loading the PDF libraries failed.");
+            hasFailed = true;
+        }
+    }
+}

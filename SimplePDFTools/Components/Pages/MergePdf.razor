@@ -11,35 +11,37 @@
         <p class="text-muted">Combine several PDF files into a single document. Use the arrows to set the order.</p>
     </header>
 
-    <PdfFilePicker Files="files" Multiple="true" Disabled="isProcessing"
-                   FilesChanged="ClearStatus" LoadingChanged="v => isLoading = v" OnError="ShowError" />
+    <PdfLibraryLoader>
+        <PdfFilePicker Files="files" Multiple="true" Disabled="isProcessing"
+                       FilesChanged="ClearStatus" LoadingChanged="v => isLoading = v" OnError="ShowError" />
 
-    <div class="tool-actions">
-        <p class="text-muted mb-0">
-            @if (files.Count < 2)
-            {
-                <text>Add at least two PDF files to merge them.</text>
-            }
-            else
-            {
-                <text>@files.Count files will be merged in the order shown above.</text>
-            }
-        </p>
-        <button class="btn btn-primary btn-lg" @onclick="Merge" disabled="@(isProcessing || isLoading || files.Count < 2)">
-            @if (isProcessing)
-            {
-                <span class="spinner-border spinner-border-sm" role="status"></span>
-                <span>Merging…</span>
-            }
-            else
-            {
-                <i class="bi bi-download"></i>
-                <span>Merge &amp; download</span>
-            }
-        </button>
-    </div>
+        <div class="tool-actions">
+            <p class="text-muted mb-0">
+                @if (files.Count < 2)
+                {
+                    <text>Add at least two PDF files to merge them.</text>
+                }
+                else
+                {
+                    <text>@files.Count files will be merged in the order shown above.</text>
+                }
+            </p>
+            <button class="btn btn-primary btn-lg" @onclick="Merge" disabled="@(isProcessing || isLoading || files.Count < 2)">
+                @if (isProcessing)
+                {
+                    <span class="spinner-border spinner-border-sm" role="status"></span>
+                    <span>Merging…</span>
+                }
+                else
+                {
+                    <i class="bi bi-download"></i>
+                    <span>Merge &amp; download</span>
+                }
+            </button>
+        </div>
 
-    <StatusAlert Message="@statusMessage" IsError="statusIsError" OnDismiss="ClearStatus" />
+        <StatusAlert Message="@statusMessage" IsError="statusIsError" OnDismiss="ClearStatus" />
+    </PdfLibraryLoader>
 </div>
 
 @code {
