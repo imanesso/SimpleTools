@@ -20,9 +20,18 @@ public sealed class PadelRules
     /// <summary>True: first to two games. False: a single game.</summary>
     public bool BestOfThree { get; set; } = true;
 
+    public const int MinKingStays = 1;
+    public const int MaxKingStays = 5;
+
+    /// <summary>All teams are mixed after the kings stayed this many times in a row; 0 = never.</summary>
+    public int MixAfterStays { get; set; }
+
+    public static string Times(int count) => count == 1 ? "1 time" : $"{count} times";
+
     public string Describe() =>
         (BestOfThree ? "Best of 3 games" : "1 game") + " · " +
-        (TennisCounting ? "15-30-40, " + (Advantage ? "with AD" : "without AD") : $"first to {PointsPerGame} points");
+        (TennisCounting ? "15-30-40, " + (Advantage ? "with AD" : "without AD") : $"first to {PointsPerGame} points") +
+        (MixAfterStays > 0 ? $" · new teams after the kings stay {Times(MixAfterStays)}" : "");
 }
 
 /// <summary>The score of a match, worked out from the list of rallies won.</summary>

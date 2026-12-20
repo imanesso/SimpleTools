@@ -94,6 +94,7 @@ public sealed class PadelSession
         if (!Enum.IsDefined(Mode)) Mode = PadelMode.Americano;
         MatchPoints = Math.Clamp(MatchPoints, MinMatchPoints, MaxMatchPoints);
         Rules.PointsPerGame = Math.Clamp(Rules.PointsPerGame, PadelRules.MinPointsPerGame, PadelRules.MaxPointsPerGame);
+        Rules.MixAfterStays = Rules.MixAfterStays < PadelRules.MinKingStays ? 0 : Math.Min(Rules.MixAfterStays, PadelRules.MaxKingStays);
 
         var valid = Mode == PadelMode.King
             ? King?.IsValid(Players) == true

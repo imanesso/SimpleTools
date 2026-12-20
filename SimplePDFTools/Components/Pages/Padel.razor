@@ -97,6 +97,17 @@
                             </div>
                         </div>
                     }
+                    <div class="setting">
+                        <span class="setting-label">New teams after the kings stay</span>
+                        <div class="setting-controls">
+                            @Choice("Off", session.Rules.MixAfterStays == 0, s => s.Rules.MixAfterStays = 0)
+                            @for (var i = PadelRules.MinKingStays; i <= PadelRules.MaxKingStays; i++)
+                            {
+                                var times = i;
+                                @Choice(PadelRules.Times(times), session.Rules.MixAfterStays == times, s => s.Rules.MixAfterStays = times)
+                            }
+                        </div>
+                    </div>
                 }
             </div>
         </section>
@@ -108,7 +119,7 @@
                 <p class="hint">
                     Players 1 and 2 start as kings against 3 and 4.
                     @(session.Players.Count % 2 == 0
-                        ? "Pairs stay together: 1 and 2, 3 and 4, and so on. Use the arrows to change them."
+                        ? $"Pairs stay together{(session.Rules.MixAfterStays > 0 ? " until the teams are mixed" : "")}: 1 and 2, 3 and 4, and so on. Use the arrows to change them."
                         : "With an odd number, partners change by themselves.")
                 </p>
             }

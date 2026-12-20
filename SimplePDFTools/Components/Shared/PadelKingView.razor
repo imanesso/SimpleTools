@@ -3,6 +3,7 @@
     var match = Game.Matches[^1];
     var rules = Session.Rules;
     var score = PadelScore.Count(match.Rallies, rules);
+    var mixDue = Game.IsMixDue(rules);
 }
 
 <section class="panel">
@@ -36,13 +37,18 @@
         }
     </div>
 
+    @if (rules.MixAfterStays > 0 && score.Winner != PadelSide.Challengers)
+    {
+        <p class="hint"><i class="bi bi-shuffle"></i> Kings stayed <strong>@Game.KingStays(rules) of @PadelRules.Times(rules.MixAfterStays)</strong>, then new teams.</p>
+    }
+
     @if (score.Winner is { } winner)
     {
         <div class="alert alert-success status mt-3 mb-3" role="status">
             <i class="bi bi-trophy-fill"></i>
-            <span class="status-text"><strong>@Session.TeamName(match.Team(winner))</strong> @(winner == PadelSide.Kings ? "stay kings!" : "are the new kings!")</span>
+            <span class="status-text"><strong>@Session.TeamName(match.Team(winner))</strong> @(mixDue ? $"stayed kings {PadelRules.Times(Game.KingStays(rules))}. Time for new teams!" : winner == PadelSide.Kings ? "stay kings!" : "are the new kings!")</span>
         </div>
-        <button class="btn btn-primary w-100" @onclick="NextAsync">Next match <i class="bi bi-arrow-right"></i></button>
+        <button class="btn btn-primary w-100" @onclick="NextAsync">@(mixDue ? "Mix teams and start next match" : "Next match") <i class="bi bi-arrow-right"></i></button>
     }
     else
     {

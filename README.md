@@ -60,7 +60,7 @@ Minigolf rules: up to 12 players and 1–36 holes (18 by default). The stroke li
 Padel rules:
 
 - **Americano** (4–12 players): every match shares out a fixed number of points (24 by default), and each player gets their team's points. Whoever has played least is always next; after that, the app prefers new partners, then new opponents and enough rest. The ranking uses the average per match.
-- **King of the Court** (5–12 players): one game or best of three games, counted 15-30-40 with or without AD, or in simple points. Winners stay as kings, losers go to the back of the queue. Every match won is worth 1 point, for kings and challengers. An even number of players keeps fixed pairs; with an odd number the partners change.
+- **King of the Court** (5–12 players): one game or best of three games, counted 15-30-40 with or without AD, or in simple points. Winners stay as kings, losers go to the back of the queue. Every match won is worth 1 point, for kings and challengers. An even number of players keeps fixed pairs; with an odd number the partners change. Optionally, all teams are mixed after the kings stayed 1 to 5 times in a row: everyone gets a new partner, whoever waited longest plays next, and the kings go to the back of the queue.
 - Players can join late or pause at any time, as long as four are left to play.
 
 The first visit downloads the .NET runtime (about 3 MB compressed). The PDF libraries (another 0.8 MB) are only downloaded when a PDF tool is opened. After that the browser caches everything.
