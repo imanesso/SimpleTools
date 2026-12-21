@@ -357,6 +357,25 @@ a:hover {
     color: #f472b6;
 }
 
+.page-icon.images {
+    background: rgba(251, 146, 60, 0.15);
+    color: #fb923c;
+}
+
+.file-icon.image {
+    color: #fb923c;
+}
+
+.file-thumb {
+    flex: 0 0 auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    object-fit: cover;
+    border-radius: 6px;
+    background: var(--surface-2);
+    image-orientation: from-image;
+}
+
 /* ---------- Edit pages and split by ranges ---------- */
 
 .page-selector {

@@ -1,11 +1,13 @@
-@* Drop zone plus list of selected PDFs. Files are read into memory as soon as
-   they are picked: Blazor only keeps the browser-side handles of the latest
-   selection, and this lets the user add files across several selections. *@
+@* Drop zone plus list of selected PDFs (or images, with Images="true"). Files are read
+   into memory as soon as they are picked: Blazor only keeps the browser-side handles
+   of the latest selection, and this lets the user add files across several selections. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 
 <div class="dropzone @(IsBusy ? "is-busy" : "")">
-    <InputFile OnChange="OnFilesSelected" multiple="@Multiple" accept=".pdf,application/pdf"
+    <InputFile OnChange="OnFilesSelected" multiple="@Multiple" accept="@(Images ? ".jpg,.jpeg,.png,image/jpeg,image/png" : ".pdf,application/pdf")"
                class="dropzone-input" disabled="@IsBusy"
-               title="@(Multiple ? "Choose PDF files" : "Choose a PDF file")" />
+               title="@(Multiple ? $"Choose {Kind}s" : $"Choose a {Kind}")" />
     @if (isLoading)
     {
         <span class="spinner-border text-primary mb-3" role="status"></span>
@@ -14,7 +16,7 @@
     else
     {
         <i class="bi bi-cloud-arrow-up dropzone-icon"></i>
-        <p class="dropzone-title">@(Multiple ? "Drop PDF files here" : "Drop a PDF file here")</p>
+        <p class="dropzone-title">@(Multiple ? $"Drop {Kind}s here" : $"Drop a {Kind} here")</p>
         <p class="dropzone-hint">or click to browse · max. @(MaxFileSize / (1024 * 1024)) MB per file</p>
     }
 </div>
@@ -22,7 +24,7 @@
 <section class="panel">
     <div class="panel-header">
         <h2>
-            <i class="bi bi-files"></i> @(Multiple ? "Selected files" : "Selected file")
+            <i class="bi @(Images ? "bi-images" : "bi-files")"></i> @(Multiple ? $"Selected {ListKind}s" : $"Selected {ListKind}")
             @if (Multiple)
             {
                 <span class="count-pill">@Files.Count</span>
@@ -39,7 +41,7 @@
     @if (Files.Count == 0)
     {
         <p class="empty-state">
-            <i class="bi bi-info-circle"></i> @(Multiple ? "No files selected yet." : "No file selected yet.")
+            <i class="bi bi-info-circle"></i> @(Multiple ? $"No {ListKind}s selected yet." : $"No {ListKind} selected yet.")
         </p>
     }
     else
@@ -54,7 +56,18 @@
                     {
                         <span class="file-index">@(index + 1)</span>
                     }
-                    <i class="bi bi-file-earmark-pdf-fill file-icon"></i>
+                    @if (Images && thumbnails.GetValueOrDefault(f) is { } thumbnail)
+                    {
+                        <img class="file-thumb" src="@thumbnail" alt="" />
+                    }
+                    else if (Images)
+                    {
+                        <i class="bi bi-file-earmark-image-fill file-icon image"></i>
+                    }
+                    else
+                    {
+                        <i class="bi bi-file-earmark-pdf-fill file-icon"></i>
+                    }
                     <div class="file-meta">
                         <span class="file-name" title="@f.Name">@f.Name</span>
                         <span class="file-size">@FormatSize(f.Data.Length)</span>
@@ -92,6 +105,9 @@
     /// <summary>Allow several files (with reordering); otherwise a new pick replaces the file.</summary>
     [Parameter] public bool Multiple { get; set; } = true;
 
+    /// <summary>Take JPG and PNG images instead of PDFs, shown with a thumbnail.</summary>
+    [Parameter] public bool Images { get; set; }
+
     /// <summary>Disable all input, e.g. while the parent is processing.</summary>
     [Parameter] public bool Disabled { get; set; }
 
@@ -106,6 +122,12 @@
 
     private bool isLoading;
     private bool IsBusy => Disabled || isLoading;
+
+    // Browser URLs of the image thumbnails; released when an image is removed.
+    private readonly Dictionary<PdfFile, string> thumbnails = new(ReferenceEqualityComparer.Instance);
+
+    private string Kind => Images ? "image" : "PDF file";
+    private string ListKind => Images ? "image" : "file";
 
     private async Task OnFilesSelected(InputFileChangeEventArgs e)
     {
@@ -126,9 +148,10 @@
 
             foreach (var file in selected)
             {
-                if (!file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                var allowed = Images ? ImagesToPdfOptions.Extensions : [".pdf"];
+                if (!allowed.Contains(Path.GetExtension(file.Name), StringComparer.OrdinalIgnoreCase))
                 {
-                    errors.Add($"{file.Name}: not a PDF file");
+                    errors.Add(Images ? $"{file.Name}: not a JPG or PNG image" : $"{file.Name}: not a PDF file");
                     continue;
                 }
                 if (file.Size > MaxFileSize)
@@ -144,7 +167,9 @@
                     await stream.CopyToAsync(ms);
 
                     if (!Multiple) Files.Clear();
-                    Files.Add(new PdfFile(file.Name, ms.ToArray()));
+                    var picked = new PdfFile(file.Name, ms.ToArray());
+                    Files.Add(picked);
+                    if (Images) await AddThumbnailAsync(picked, file.ContentType);
                 }
                 catch (Exception ex)
                 {
@@ -169,17 +194,51 @@
         await LoadingChanged.InvokeAsync(value);
     }
 
-    private Task Remove(PdfFile file)
+    private async Task Remove(PdfFile file)
     {
         Files.Remove(file);
-        return FilesChanged.InvokeAsync();
+        await ReleaseThumbnailsAsync([file]);
+        await FilesChanged.InvokeAsync();
     }
 
-    private Task ClearAll()
+    private async Task ClearAll()
     {
+        var removed = Files.ToList();
         Files.Clear();
-        return FilesChanged.InvokeAsync();
+        await ReleaseThumbnailsAsync(removed);
+        await FilesChanged.InvokeAsync();
     }
+
+    /// <summary>A thumbnail is nice to have: if the browser can't make one, an icon is shown instead.</summary>
+    private async Task AddThumbnailAsync(PdfFile image, string contentType)
+    {
+        try
+        {
+            thumbnails[image] = await JS.InvokeAsync<string>("createObjectUrl", image.Data, contentType);
+        }
+        catch (JSException)
+        {
+            // E.g. an old cached pdf-download.js without createObjectUrl.
+        }
+    }
+
+    private async Task ReleaseThumbnailsAsync(IEnumerable<PdfFile> files)
+    {
+        foreach (var file in files)
+        {
+            if (!thumbnails.Remove(file, out var url)) continue;
+            try
+            {
+                await JS.InvokeVoidAsync("revokeObjectUrl", url);
+            }
+            catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+            {
+                // The page is closing, or an old cached script: the browser frees the URL with the page anyway.
+            }
+        }
+    }
+
+    public ValueTask DisposeAsync() => new(ReleaseThumbnailsAsync(thumbnails.Keys.ToList()));
 
     private Task Move(int index, int delta)
     {

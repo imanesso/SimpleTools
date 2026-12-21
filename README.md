@@ -9,6 +9,7 @@ Tools:
 - **Merge PDFs**: combine several PDF files into a single document, in the order you choose.
 - **Split PDF**: save every page of a PDF as its own file, or split it into page ranges you choose (e.g. `1-3, 4-8, 9-12`), downloaded together as a ZIP archive.
 - **Edit pages**: keep only the pages you choose, or remove them, and download the new PDF.
+- **Images to PDF**: turn JPG and PNG images into one PDF, one image per page, as large as the image or fitted on A4.
 - **Minigolf**: keep score for a round of minigolf, with any number of holes, a stroke limit and a live ranking.
 - **Padel**: run an Americano or King of the Court for 4 to 12 players on one court, or keep score of a normal 1 vs 1 or 2 vs 2 match.
 
@@ -52,10 +53,11 @@ Then open <https://localhost:7018> (or <http://localhost:5143> with the `http` p
 | Merge PDFs | `/merge-pdf` | `merged.pdf`, with the files in the order shown in the list |
 | Split PDF | `/split-pdf` | `<file name>-pages.zip`, containing `page-1.pdf`, `page-2.pdf`, …; by ranges `<file name>-1-3.pdf`, … (a single range downloads the PDF directly) |
 | Edit pages | `/edit-pdf` | `<file name>-edited.pdf`, with the kept pages in their original order |
+| Images to PDF | `/images-to-pdf` | `images.pdf` (or `<image name>.pdf` for a single image), one page per image in the order shown. JPG photos go in unchanged and are turned upright; PNGs are stored as high-quality JPEG on white; "Smaller file" scales large images down to 2000 pixels |
 | Minigolf | `/minigolf` | A scorecard with totals and a ranking, saved in the browser |
 | Padel | `/padel` | Match planning or a live scoreboard, with a ranking, saved in the browser |
 
-PDF limits: up to 50 MB per file and 50 files per selection. Only `.pdf` files are accepted. Very large files depend on the memory of the device you use.
+PDF limits: up to 50 MB per file and 50 files per selection. Only `.pdf` files are accepted (Images to PDF takes `.jpg`, `.jpeg` and `.png`). Very large files depend on the memory of the device you use.
 
 Minigolf rules: up to 12 players and 1–36 holes (18 by default). The stroke limit per hole is 7 by default and can be set from 3 to 12; a hole can't be scored higher than the limit. Fewest strokes wins. **New game** clears the scores but keeps the players and settings.
 
@@ -92,10 +94,12 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 ├── Components/
 │   ├── App.razor                    Router and "page not found" view
 │   ├── Layout/                      MainLayout (sidebar + content) and NavMenu
-│   ├── Pages/                       Home, MergePdf, SplitPdf, EditPdf, Minigolf, Padel
+│   ├── Pages/                       Home, MergePdf, SplitPdf, EditPdf, ImagesToPdf, Minigolf, Padel
 │   └── Shared/                      Parts used by the pages: PDF file picker and loader, page selector, player list, padel views, status message
 ├── Models/
-│   ├── PdfFile.cs                   A picked PDF held in memory
+│   ├── PdfFile.cs                   A picked PDF or image held in memory
+│   ├── ImagesToPdfOptions.cs        Images to PDF: page size, orientation and image placement
+│   ├── JpegImage.cs                 Reads a JPEG's size and rotation tag, so photos go into the PDF unchanged
 │   ├── PageRanges.cs                Page lists like "1-3, 5": parsing and formatting
 │   ├── MinigolfGame.cs              Minigolf: scores, stroke limit, totals and ranking
 │   ├── PlayerRoster.cs              Adding, renaming and ordering players, for all games
@@ -105,7 +109,7 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 │   ├── PadelMatch.cs                Normal match: teams, sets, tiebreaks and undo
 │   └── PadelScore.cs                Counting rallies: 15-30-40, AD, games; the rules for King and normal matches
 ├── Services/
-│   ├── PdfService.cs                Merge, split and keep-pages logic (PdfSharpCore)
+│   ├── PdfService.cs                Merge, split, keep pages and images to PDF (PdfSharpCore)
 │   └── GameStorage.cs               Saves the games in the browser (localStorage)
 └── wwwroot/                         index.html, app.css (theme), pdf-download.js, Bootstrap
 ```

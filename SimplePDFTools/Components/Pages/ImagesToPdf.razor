@@ -1,0 +1,174 @@
+@page "/images-to-pdf"
+@inject IPdfService PdfService
+@inject IJSRuntime JS
+
+<PageTitle>Images to PDF - Simple Tools</PageTitle>
+
+<div class="tools-page">
+    <header class="page-header">
+        <h1><span class="page-icon images"><i class="bi bi-images"></i></span> Images to PDF</h1>
+        <p class="text-muted">Turn JPG and PNG images into one PDF, one image per page. Use the arrows to set the order.</p>
+    </header>
+
+    <PdfLibraryLoader>
+        <PdfFilePicker Files="files" Multiple="true" Images="true" Disabled="isProcessing"
+                       FilesChanged="ClearStatus" LoadingChanged="v => isLoading = v" OnError="ShowError" />
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2><i class="bi bi-sliders"></i> Pages</h2>
+            </div>
+            <div class="settings">
+                <div class="setting">
+                    <span class="setting-label">Page size</span>
+                    <div class="setting-controls">
+                        @Choice("Fit to image", pageSize == ImagePageSize.FitImage, () => pageSize = ImagePageSize.FitImage)
+                        @Choice("A4", pageSize == ImagePageSize.A4, () => pageSize = ImagePageSize.A4)
+                    </div>
+                </div>
+                @if (pageSize == ImagePageSize.A4)
+                {
+                    <div class="setting">
+                        <span class="setting-label">Orientation</span>
+                        <div class="setting-controls">
+                            @Choice("Automatic", orientation == ImagePageOrientation.Automatic, () => orientation = ImagePageOrientation.Automatic)
+                            @Choice("Portrait", orientation == ImagePageOrientation.Portrait, () => orientation = ImagePageOrientation.Portrait)
+                            @Choice("Landscape", orientation == ImagePageOrientation.Landscape, () => orientation = ImagePageOrientation.Landscape)
+                        </div>
+                    </div>
+                }
+                <div class="setting">
+                    <span class="setting-label">Smaller file</span>
+                    <div class="setting-controls">
+                        @Choice("Off", !smaller, () => smaller = false)
+                        @Choice("On", smaller, () => smaller = true)
+                    </div>
+                </div>
+            </div>
+            <p class="hint">
+                @(pageSize == ImagePageSize.FitImage
+                    ? "Each page has the shape of its image."
+                    : orientation == ImagePageOrientation.Automatic
+                        ? "Each image is fitted on an A4 page, turned to suit the image."
+                        : $"Each image is fitted on an A4 page in {(orientation == ImagePageOrientation.Portrait ? "portrait" : "landscape")}.")
+                @(smaller
+                    ? $"Large images are scaled down to {ImagesToPdfOptions.SmallerMaxPixels} pixels: good for reading on screen, and much quicker on phones."
+                    : "Images keep their full size.")
+            </p>
+        </section>
+
+        <div class="tool-actions">
+            <p class="text-muted mb-0">
+                @(files.Count == 0
+                    ? "Add one or more JPG or PNG images."
+                    : $"{(files.Count == 1 ? "1 image" : $"{files.Count} images")} will become {OutputName}.")
+            </p>
+            <button class="btn btn-primary btn-lg" @onclick="CreateAsync" disabled="@(isProcessing || isLoading || files.Count == 0)">
+                @if (isProcessing)
+                {
+                    <span class="spinner-border spinner-border-sm" role="status"></span>
+                    <span>@(current < files.Count && files.Count > 1 ? $"Adding image {current + 1} of {files.Count}…" : "Creating PDF…")</span>
+                }
+                else
+                {
+                    <i class="bi bi-download"></i>
+                    <span>Create PDF</span>
+                }
+            </button>
+        </div>
+
+        <StatusAlert Message="@statusMessage" IsError="statusIsError" OnDismiss="ClearStatus" />
+    </PdfLibraryLoader>
+</div>
+
+@code {
+    private readonly List<PdfFile> files = [];
+    private ImagePageSize pageSize = ImagePageSize.FitImage;
+    private ImagePageOrientation orientation = ImagePageOrientation.Automatic;
+    private bool smaller;
+    private bool isProcessing;
+    private bool isLoading;
+    private int current;
+    private string? statusMessage;
+    private bool statusIsError;
+
+    private string OutputName => files.Count == 1 ? Path.GetFileNameWithoutExtension(files[0].Name) + ".pdf" : "images.pdf";
+
+    private void ClearStatus() => statusMessage = null;
+
+    private void ShowError(string message)
+    {
+        statusMessage = message;
+        statusIsError = true;
+    }
+
+    private async Task CreateAsync()
+    {
+        if (files.Count == 0) return;
+
+        ClearStatus();
+        isProcessing = true;
+        try
+        {
+            var options = new ImagesToPdfOptions(pageSize, orientation, smaller);
+            var images = new List<JpegImage>();
+            for (current = 0; current < files.Count; current++)
+            {
+                StateHasChanged();
+                await Task.Delay(1); // show the progress
+                images.Add(await PrepareAsync(files[current]));
+            }
+            StateHasChanged();
+            await Task.Delay(1);
+
+            var name = OutputName;
+            var pdf = await PdfService.ImagesToPdfAsync(images, options);
+            await JS.InvokeVoidAsync("downloadFile", name, "application/pdf", pdf);
+
+            statusMessage = $"Created {name} with {(files.Count == 1 ? "1 page" : $"{files.Count} pages")}. Your download has started.";
+            statusIsError = false;
+        }
+        catch (InvalidOperationException ex)
+        {
+            ShowError(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Could not create the PDF: {ex.Message}");
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    /// <summary>
+    /// Most photos go into the PDF exactly as they are. PNGs, unusual JPEGs and (with
+    /// "Smaller file") large photos are first turned into a JPEG by the browser, which is
+    /// far faster at decoding images than .NET running in the browser.
+    /// </summary>
+    private async Task<JpegImage> PrepareAsync(PdfFile file)
+    {
+        var jpeg = JpegImage.TryRead(file.Name, file.Data);
+        var shrink = smaller && jpeg is not null && Math.Max(jpeg.Width, jpeg.Height) > ImagesToPdfOptions.SmallerMaxPixels;
+        if (jpeg is not null && !shrink) return jpeg;
+
+        var unreadable = $"{file.Name}: this image can't be read. Use JPG or PNG files, or reload the page and try again.";
+        byte[] converted;
+        try
+        {
+            var type = file.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "image/jpeg";
+            converted = await JS.InvokeAsync<byte[]>("imageToJpeg", file.Data, type,
+                smaller ? ImagesToPdfOptions.SmallerMaxPixels : 0, smaller ? 0.8 : 0.92);
+        }
+        catch (JSException ex)
+        {
+            throw new InvalidOperationException(unreadable, ex);
+        }
+        return JpegImage.TryRead(file.Name, converted) ?? throw new InvalidOperationException(unreadable);
+    }
+
+    private RenderFragment Choice(string text, bool active, Action change) =>
+        @<button class="chip @(active ? "active" : "")" aria-pressed="@(active ? "true" : "false")"
+                 disabled="@isProcessing" @onclick="() => { change(); ClearStatus(); }">@text</button>;
+}
