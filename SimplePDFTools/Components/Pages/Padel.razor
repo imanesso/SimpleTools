@@ -10,11 +10,16 @@
             <h1><span class="page-icon padel"><i class="bi bi-trophy-fill"></i></span> Padel</h1>
             @if (session is { Started: true })
             {
-                <p class="text-muted">@(session.Mode == PadelMode.King ? "King of the Court" : "Americano")</p>
+                <p class="text-muted">@(session.Mode switch
+                {
+                    PadelMode.King => "King of the Court",
+                    PadelMode.Match => $"Normal match · {(session.Rules.Singles ? "1 vs 1" : "2 vs 2")}",
+                    _ => "Americano",
+                })</p>
             }
             else
             {
-                <p class="text-muted">Run an Americano or King of the Court on one court. Everything is saved in this browser.</p>
+                <p class="text-muted">Run an Americano, King of the Court or a normal match on one court. Everything is saved in this browser.</p>
             }
         </div>
         @if (session is { Started: true })
@@ -46,6 +51,11 @@
                     <strong>King of the Court</strong>
                     <span>Winners stay on court, losers go to the back of the queue.</span>
                 </button>
+                <button class="mode-card @(session.Mode == PadelMode.Match ? "active" : "")" aria-pressed="@(session.Mode == PadelMode.Match ? "true" : "false")"
+                        @onclick="() => SetAsync(s => s.Mode = PadelMode.Match)">
+                    <strong>Normal match</strong>
+                    <span>1 vs 1 or 2 vs 2, with sets, games and 15-30-40.</span>
+                </button>
             </div>
 
             <div class="settings">
@@ -61,6 +71,41 @@
                             }
                         </div>
                     </div>
+                }
+                else if (session.Mode == PadelMode.Match)
+                {
+                    <div class="setting">
+                        <span class="setting-label">Players</span>
+                        <div class="setting-controls">
+                            @Choice("1 vs 1", session.Rules.Singles, s => s.Rules.Singles = true)
+                            @Choice("2 vs 2", !session.Rules.Singles, s => s.Rules.Singles = false)
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span class="setting-label">Match</span>
+                        <div class="setting-controls">
+                            @Choice("1 set", !session.Rules.BestOfThreeSets, s => s.Rules.BestOfThreeSets = false)
+                            @Choice("Best of 3 sets", session.Rules.BestOfThreeSets, s => s.Rules.BestOfThreeSets = true)
+                        </div>
+                    </div>
+                    @if (session.Rules.BestOfThreeSets)
+                    {
+                        <div class="setting">
+                            <span class="setting-label">Third set</span>
+                            <div class="setting-controls">
+                                @Choice("Normal set", !session.Rules.SuperTiebreak, s => s.Rules.SuperTiebreak = false)
+                                @Choice($"Super tiebreak to {PadelMatchScore.SuperTiebreakPoints}", session.Rules.SuperTiebreak, s => s.Rules.SuperTiebreak = true)
+                            </div>
+                        </div>
+                    }
+                    <div class="setting">
+                        <span class="setting-label">At 40-40</span>
+                        <div class="setting-controls">
+                            @Choice("Without AD", !session.Rules.Advantage, s => s.Rules.Advantage = false)
+                            @Choice("With AD", session.Rules.Advantage, s => s.Rules.Advantage = true)
+                        </div>
+                    </div>
+                    <p class="hint">At 6-6 a tiebreak to @PadelMatchScore.TiebreakPoints decides the set.</p>
                 }
                 else
                 {
@@ -123,6 +168,19 @@
                         : "With an odd number, partners change by themselves.")
                 </p>
             }
+            else if (session.Mode == PadelMode.Match && session.Players.Count >= session.MinPlayers)
+            {
+                var size = session.Rules.TeamSize;
+                <p class="hint">
+                    <strong>@session.TeamName(session.Players.Take(size).Select(p => p.Id))</strong> vs
+                    <strong>@session.TeamName(session.Players.Skip(size).Take(size).Select(p => p.Id))</strong>.
+                    Use the arrows to change @(size == 1 ? "who plays" : "the teams").
+                    @if (session.Players.Count > session.MinPlayers)
+                    {
+                        <text>Everyone after player @session.MinPlayers sits this one out.</text>
+                    }
+                </p>
+            }
         </PlayerList>
 
         <div class="tool-actions">
@@ -138,7 +196,11 @@
     }
     else
     {
-        @if (session.Mode == PadelMode.King)
+        @if (session.Mode == PadelMode.Match)
+        {
+            <PadelMatchView Session="session" Changed="SaveAsync" />
+        }
+        else if (session.Mode == PadelMode.King)
         {
             <PadelKingView Session="session" Changed="SaveAsync" />
         }
@@ -147,19 +209,22 @@
             <PadelAmericanoView Session="session" Changed="SaveAsync" />
         }
 
-        <PlayerList TPlayer="PadelPlayer" Players="session.Players" MaxPlayers="PadelSession.MaxPlayers"
-                    Changed="PlayersChangedAsync" CanReorder="false" Error="@pauseError"
-                    CanRemove="p => session.CanRemove(p) && (p.Paused || session.Players.Count(x => !x.Paused) > PadelSession.PlayersOnCourt)">
-            <RowActions Context="p">
-                <button class="chip pause-chip @(p.Paused ? "paused" : "")" aria-label="@(p.Paused ? $"Bring {p.Name} back" : $"Pause {p.Name}")"
-                        @onclick="() => TogglePauseAsync(p)">
-                    <i class="bi @(p.Paused ? "bi-play-fill" : "bi-pause-fill")"></i> @(p.Paused ? "Back in" : "Pause")
-                </button>
-            </RowActions>
-            <ChildContent>
-                <p class="hint">Someone leaves or takes a break? Pause them: their results stay, and they aren't put on court.</p>
-            </ChildContent>
-        </PlayerList>
+        @if (session.Mode != PadelMode.Match)
+        {
+            <PlayerList TPlayer="PadelPlayer" Players="session.Players" MaxPlayers="PadelSession.MaxPlayers"
+                        Changed="PlayersChangedAsync" CanReorder="false" Error="@pauseError"
+                        CanRemove="p => session.CanRemove(p) && (p.Paused || session.Players.Count(x => !x.Paused) > PadelSession.PlayersOnCourt)">
+                <RowActions Context="p">
+                    <button class="chip pause-chip @(p.Paused ? "paused" : "")" aria-label="@(p.Paused ? $"Bring {p.Name} back" : $"Pause {p.Name}")"
+                            @onclick="() => TogglePauseAsync(p)">
+                        <i class="bi @(p.Paused ? "bi-play-fill" : "bi-pause-fill")"></i> @(p.Paused ? "Back in" : "Pause")
+                    </button>
+                </RowActions>
+                <ChildContent>
+                    <p class="hint">Someone leaves or takes a break? Pause them: their results stay, and they aren't put on court.</p>
+                </ChildContent>
+            </PlayerList>
+        }
     }
 
     <StatusAlert Message="@saveError" IsError="true" OnDismiss="() => saveError = null" />

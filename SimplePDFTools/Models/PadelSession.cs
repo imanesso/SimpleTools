@@ -1,6 +1,6 @@
 namespace SimpleTools.Models;
 
-public enum PadelMode { Americano, King }
+public enum PadelMode { Americano, King, Match }
 
 public sealed class PadelPlayer : IGamePlayer
 {
@@ -25,7 +25,7 @@ public sealed class PadelSession
     /// <summary>Americano: points shared out in each match.</summary>
     public int MatchPoints { get; set; } = 24;
 
-    /// <summary>King of the Court: how matches are counted.</summary>
+    /// <summary>King of the Court and normal match: how matches are counted.</summary>
     public PadelRules Rules { get; set; } = new();
 
     /// <summary>False while players and settings are being chosen.</summary>
@@ -33,14 +33,25 @@ public sealed class PadelSession
 
     public PadelAmericano Americano { get; set; } = new();
     public PadelKing King { get; set; } = new();
+    public PadelMatch Match { get; set; } = new();
 
-    public int MinPlayers => Mode == PadelMode.King ? 5 : PlayersOnCourt;
+    public int MinPlayers => Mode switch
+    {
+        PadelMode.King => 5,
+        PadelMode.Match => 2 * Rules.TeamSize,
+        _ => PlayersOnCourt,
+    };
 
     public void Start()
     {
         if (Players.Count < MinPlayers) return;
         foreach (var player in Players) player.Paused = false;
-        if (Mode == PadelMode.King) King.Start(Players); else Americano.Start(Players);
+        switch (Mode)
+        {
+            case PadelMode.King: King.Start(Players); break;
+            case PadelMode.Match: Match.Start(Players, Rules); break;
+            default: Americano.Start(Players); break;
+        }
         Started = true;
     }
 
@@ -50,6 +61,7 @@ public sealed class PadelSession
         Started = false;
         Americano = new();
         King = new();
+        Match = new();
         foreach (var player in Players) player.Paused = false;
     }
 
@@ -57,12 +69,14 @@ public sealed class PadelSession
     public void SyncPlayers()
     {
         if (!Started) return;
-        if (Mode == PadelMode.King) King.SyncPlayers(Players, Rules); else Americano.SyncPlayers(Players);
+        if (Mode == PadelMode.King) King.SyncPlayers(Players, Rules);
+        else if (Mode == PadelMode.Americano) Americano.SyncPlayers(Players);
     }
 
     /// <summary>Pauses or brings back a player; returns an error message, or null on success.</summary>
     public string? TogglePause(PadelPlayer player)
     {
+        if (Mode == PadelMode.Match) return "In a normal match the players on court don't change.";
         if (!player.Paused && Players.Count(p => !p.Paused) <= PlayersOnCourt)
         {
             return $"{player.Name} can't pause: at least {PlayersOnCourt} players are needed.";
@@ -75,11 +89,19 @@ public sealed class PadelSession
 
     /// <summary>Players with matches can only pause, so that results stay complete.</summary>
     public bool CanRemove(PadelPlayer player) =>
-        !Started || !(Mode == PadelMode.King ? King.HasPlayed(player.Id) : Americano.HasPlayed(player.Id));
+        !Started || !(Mode switch
+        {
+            PadelMode.King => King.HasPlayed(player.Id),
+            PadelMode.Match => Match.Contains(player.Id),
+            _ => Americano.HasPlayed(player.Id),
+        });
 
-    public bool HasResults => Started && (Mode == PadelMode.King
-        ? King.CanUndo
-        : Americano.Finished.Any());
+    public bool HasResults => Started && Mode switch
+    {
+        PadelMode.King => King.CanUndo,
+        PadelMode.Match => Match.CanUndo,
+        _ => Americano.Finished.Any(),
+    };
 
     public string TeamName(IEnumerable<Guid> team) =>
         string.Join(" & ", team.Select(id => Players.FirstOrDefault(p => p.Id == id)?.Name ?? "?"));
@@ -96,9 +118,12 @@ public sealed class PadelSession
         Rules.PointsPerGame = Math.Clamp(Rules.PointsPerGame, PadelRules.MinPointsPerGame, PadelRules.MaxPointsPerGame);
         Rules.MixAfterStays = Rules.MixAfterStays < PadelRules.MinKingStays ? 0 : Math.Min(Rules.MixAfterStays, PadelRules.MaxKingStays);
 
-        var valid = Mode == PadelMode.King
-            ? King?.IsValid(Players) == true
-            : Americano?.IsValid(Players, MatchPoints) == true;
+        var valid = Mode switch
+        {
+            PadelMode.King => King?.IsValid(Players) == true,
+            PadelMode.Match => Match?.IsValid(Players, Rules) == true,
+            _ => Americano?.IsValid(Players, MatchPoints) == true,
+        };
         if (!Started || !valid) Reset();
     }
 }

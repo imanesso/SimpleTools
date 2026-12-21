@@ -9,7 +9,7 @@ Tools:
 - **Merge PDFs**: combine several PDF files into a single document, in the order you choose.
 - **Split PDF**: save every page of a PDF as its own file, downloaded together as a ZIP archive.
 - **Minigolf**: keep score for a round of minigolf, with any number of holes, a stroke limit and a live ranking.
-- **Padel**: run an Americano or King of the Court for 4 to 12 players on one court.
+- **Padel**: run an Americano or King of the Court for 4 to 12 players on one court, or keep score of a normal 1 vs 1 or 2 vs 2 match.
 
 The whole app runs in your browser. **Nothing is uploaded**: PDFs are processed on your own device, and games are saved only in your browser.
 
@@ -18,7 +18,7 @@ The whole app runs in your browser. **Nothing is uploaded**: PDFs are processed 
 - Left sidebar to switch between tools; it collapses into a menu button on small screens
 - PDFs: drag-and-drop or click to browse, add files across several selections and reorder them before merging
 - Minigolf: hole-by-hole score entry with big + / − buttons for phones, a full scorecard, and a ranking where equal totals share a place
-- Padel: fair match planning with changing partners (Americano), or a 15-30-40 scoreboard with a queue and undo (King of the Court)
+- Padel: fair match planning with changing partners (Americano), a 15-30-40 scoreboard with a queue and undo (King of the Court), or a normal match with sets, tiebreaks and undo
 - Games survive a page reload
 - Clear status messages, with the reason when something is skipped or fails
 - Dark theme
@@ -61,6 +61,7 @@ Padel rules:
 
 - **Americano** (4–12 players): every match shares out a fixed number of points (24 by default), and each player gets their team's points. Whoever has played least is always next; after that, the app prefers new partners, then new opponents and enough rest. The ranking uses the average per match.
 - **King of the Court** (5–12 players): one game or best of three games, counted 15-30-40 with or without AD, or in simple points. Winners stay as kings, losers go to the back of the queue. Every match won is worth 1 point, for kings and challengers. An even number of players keeps fixed pairs; with an odd number the partners change. Optionally, all teams are mixed after the kings stayed 1 to 5 times in a row: everyone gets a new partner, whoever waited longest plays next, and the kings go to the back of the queue.
+- **Normal match** (1 vs 1 or 2 vs 2): one set or best of three sets, games counted 15-30-40 with or without AD (golden point at 40-40), and a tiebreak to 7 at 6-6. With best of three, the third set can be a super tiebreak to 10. The first 2 or 4 players in the list play; in 2 vs 2, players 1 and 2 play against 3 and 4.
 - Players can join late or pause at any time, as long as four are left to play.
 
 The first visit downloads the .NET runtime (about 3 MB compressed). The PDF libraries (another 0.8 MB) are only downloaded when a PDF tool is opened. After that the browser caches everything.
@@ -98,7 +99,8 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 │   ├── PadelSession.cs              Padel: players, settings and the running game
 │   ├── PadelAmericano.cs            Americano: match planning and ranking
 │   ├── PadelKing.cs                 King of the Court: queue, undo and ranking
-│   └── PadelScore.cs                Counting rallies: 15-30-40, AD, games
+│   ├── PadelMatch.cs                Normal match: teams, sets, tiebreaks and undo
+│   └── PadelScore.cs                Counting rallies: 15-30-40, AD, games; the rules for King and normal matches
 ├── Services/
 │   ├── PdfService.cs                Merge and split logic (PdfSharpCore)
 │   └── GameStorage.cs               Saves the games in the browser (localStorage)

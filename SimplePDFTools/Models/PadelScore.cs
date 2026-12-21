@@ -2,7 +2,7 @@ namespace SimpleTools.Models;
 
 public enum PadelSide { Kings, Challengers }
 
-/// <summary>How a King of the Court match is counted.</summary>
+/// <summary>How a King of the Court or normal match is counted.</summary>
 public sealed class PadelRules
 {
     public const int MinPointsPerGame = 1;
@@ -26,7 +26,23 @@ public sealed class PadelRules
     /// <summary>All teams are mixed after the kings stayed this many times in a row; 0 = never.</summary>
     public int MixAfterStays { get; set; }
 
+    /// <summary>Normal match: true = 1 vs 1, false = 2 vs 2.</summary>
+    public bool Singles { get; set; }
+
+    /// <summary>Normal match: true = first to two sets, false = a single set.</summary>
+    public bool BestOfThreeSets { get; set; } = true;
+
+    /// <summary>Normal match, best of 3 sets: the third set is a tiebreak to 10.</summary>
+    public bool SuperTiebreak { get; set; }
+
+    public int TeamSize => Singles ? 1 : 2;
+
     public static string Times(int count) => count == 1 ? "1 time" : $"{count} times";
+
+    public string DescribeMatch() =>
+        (Singles ? "1 vs 1" : "2 vs 2") + " · " +
+        (BestOfThreeSets ? "Best of 3 sets" + (SuperTiebreak ? ", super tiebreak as third set" : "") : "1 set") + " · " +
+        (Advantage ? "with AD" : "without AD");
 
     public string Describe() =>
         (BestOfThree ? "Best of 3 games" : "1 game") + " · " +

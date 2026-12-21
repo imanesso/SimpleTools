@@ -1,0 +1,124 @@
+@* The running normal match: scoreboard and the games of every set. *@
+@{
+    var rules = Session.Rules;
+    var score = PadelMatchScore.Count(Game.Rallies, rules);
+    var teams = new[] { PadelTeam.A, PadelTeam.B };
+}
+
+<section class="panel">
+    <div class="panel-header">
+        <h2><i class="bi bi-play-circle"></i> @(score.Winner is null ? $"Set {score.Sets.Count + 1}" : "Match over")</h2>
+        <button class="btn btn-ghost" disabled="@(!Game.CanUndo)" @onclick="UndoAsync">
+            <i class="bi bi-arrow-counterclockwise"></i> Undo
+        </button>
+    </div>
+
+    <div class="scoreboard">
+        @foreach (var team in teams)
+        {
+            var name = Session.TeamName(Game.Team(team));
+            <button class="score-side @(score.Winner == team ? "won" : "")" @key="team"
+                    disabled="@(score.Winner is not null)" aria-label="Point for @name" @onclick="() => RallyAsync(team)">
+                <span class="side-label">Team @(team == PadelTeam.A ? 1 : 2)</span>
+                <span class="side-team">@name</span>
+                <span class="side-points">@(score.Winner is null ? score.PointsLabel(team) : score.SetsWon(team))</span>
+                <span class="side-games">
+                    @if (score.Winner is not null)
+                    {
+                        <text>@(score.SetsWon(team) == 1 ? "set" : "sets")</text>
+                    }
+                    else if (!score.SuperTiebreak)
+                    {
+                        <text>Games: @score.Games(team)</text>
+                    }
+                </span>
+            </button>
+        }
+    </div>
+
+    <table class="set-table">
+        <thead>
+            <tr>
+                <th scope="col"><span class="visually-hidden">Team</span></th>
+                @for (var i = 0; i < score.Sets.Count; i++)
+                {
+                    <th scope="col">@(score.Sets[i].SuperTiebreak ? "TB" : $"Set {i + 1}")</th>
+                }
+                @if (score.Winner is null)
+                {
+                    <th scope="col" class="current">@(score.SuperTiebreak ? "TB" : $"Set {score.Sets.Count + 1}")</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var team in teams)
+            {
+                <tr>
+                    <th scope="row">@Session.TeamName(Game.Team(team))</th>
+                    @foreach (var set in score.Sets)
+                    {
+                        <td class="@(set.Of(team) > set.Of(Other(team)) ? "set-won" : "")">@set.Of(team)</td>
+                    }
+                    @if (score.Winner is null)
+                    {
+                        <td class="current">@(score.SuperTiebreak ? score.Points(team) : score.Games(team))</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (score.Winner is { } winner)
+    {
+        <div class="alert alert-success status mt-3 mb-3" role="status">
+            <i class="bi bi-trophy-fill"></i>
+            <span class="status-text"><strong>@Session.TeamName(Game.Team(winner))</strong> @(rules.Singles ? "wins" : "win") the match!</span>
+        </div>
+        <button class="btn btn-primary w-100" @onclick="PlayAgainAsync"><i class="bi bi-arrow-repeat"></i> Play again</button>
+    }
+    else
+    {
+        <p class="hint">
+            @if (score.SuperTiebreak)
+            {
+                <strong>Super tiebreak: first to @PadelMatchScore.SuperTiebreakPoints, two points ahead.</strong>
+            }
+            else if (score.Tiebreak)
+            {
+                <strong>Tiebreak: first to @PadelMatchScore.TiebreakPoints, two points ahead.</strong>
+            }
+            else if (score.IsDeuce)
+            {
+                <strong>@(rules.Advantage ? "Deuce." : "40-40: the next point wins the game.")</strong>
+            }
+            Tap the team that won the rally. @rules.DescribeMatch().
+        </p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PadelSession Session { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private PadelMatch Game => Session.Match;
+
+    private static PadelTeam Other(PadelTeam team) => team == PadelTeam.A ? PadelTeam.B : PadelTeam.A;
+
+    private Task RallyAsync(PadelTeam team)
+    {
+        Game.AddRally(team, Session.Rules);
+        return Changed.InvokeAsync();
+    }
+
+    private Task UndoAsync()
+    {
+        Game.Undo();
+        return Changed.InvokeAsync();
+    }
+
+    private Task PlayAgainAsync()
+    {
+        Game.PlayAgain();
+        return Changed.InvokeAsync();
+    }
+}

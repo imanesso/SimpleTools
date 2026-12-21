@@ -1262,6 +1262,47 @@ a:hover {
     min-height: 1.5rem;
 }
 
+.set-table {
+    width: 100%;
+    margin-top: 0.75rem;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.set-table th,
+.set-table td {
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+    text-align: center;
+}
+
+.set-table thead th {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.set-table tbody th {
+    text-align: left;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.set-table td {
+    width: 3.5rem;
+    color: var(--text-muted);
+}
+
+.set-table td.set-won {
+    color: var(--text);
+    font-weight: 700;
+}
+
+.set-table .current {
+    color: #fbbf24;
+    font-weight: 700;
+}
+
 .queue {
     margin: 0;
     padding-left: 1.4rem;
