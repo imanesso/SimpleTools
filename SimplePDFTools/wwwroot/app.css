@@ -352,6 +352,84 @@ a:hover {
     color: #34d399;
 }
 
+.page-icon.edit {
+    background: rgba(244, 114, 182, 0.15);
+    color: #f472b6;
+}
+
+/* ---------- Edit pages and split by ranges ---------- */
+
+.page-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-top: 1rem;
+}
+
+.page-ranges-input {
+    max-width: 24rem;
+}
+
+.quick-picks {
+    margin-top: 0.4rem;
+}
+
+.page-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+}
+
+.page-btn {
+    height: 2.75rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    touch-action: manipulation;
+}
+
+.page-btn:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-2);
+}
+
+.page-btn.active {
+    color: var(--accent);
+    border-color: rgba(96, 165, 250, 0.5);
+    background: rgba(59, 130, 246, 0.12);
+}
+
+.page-grid.removing .page-btn.active {
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.5);
+    background: rgba(239, 68, 68, 0.12);
+    text-decoration: line-through;
+}
+
+.split-preview {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.split-preview li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.split-preview .file-name {
+    overflow-wrap: anywhere;
+}
+
 /* ---------- Home ---------- */
 
 .home {

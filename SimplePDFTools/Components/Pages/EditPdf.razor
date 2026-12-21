@@ -1,0 +1,150 @@
+@page "/edit-pdf"
+@inject IPdfService PdfService
+@inject IJSRuntime JS
+
+<PageTitle>Edit pages - Simple Tools</PageTitle>
+
+<div class="tools-page">
+    <header class="page-header">
+        <h1><span class="page-icon edit"><i class="bi bi-file-earmark-minus"></i></span> Edit pages</h1>
+        <p class="text-muted">Keep only some pages of a PDF, or remove the ones you don't need.</p>
+    </header>
+
+    <PdfLibraryLoader>
+        <PdfFilePicker Files="files" Multiple="false" Disabled="isProcessing"
+                       FilesChanged="FileChangedAsync" LoadingChanged="v => isLoading = v" OnError="ShowError" />
+
+        @if (pageCount > 0)
+        {
+            <section class="panel">
+                <div class="panel-header">
+                    <h2><i class="bi bi-ui-checks-grid"></i> Pages <span class="count-pill">@pageCount</span></h2>
+                </div>
+                <div class="setting mb-3">
+                    <span class="setting-label">Chosen pages</span>
+                    <div class="setting-controls">
+                        <button class="chip @(keep ? "active" : "")" aria-pressed="@(keep ? "true" : "false")"
+                                disabled="@isProcessing" @onclick="() => SetMode(true)">Keep only these</button>
+                        <button class="chip @(!keep ? "active" : "")" aria-pressed="@(!keep ? "true" : "false")"
+                                disabled="@isProcessing" @onclick="() => SetMode(false)">Remove these</button>
+                    </div>
+                </div>
+                <PageSelector @key="files[0]" PageCount="pageCount" Selected="selected" Removing="!keep" Disabled="isProcessing" Changed="ClearStatus" />
+            </section>
+        }
+
+        <div class="tool-actions">
+            <p class="text-muted mb-0">@Summary</p>
+            <button class="btn btn-success btn-lg" @onclick="SaveAsync" disabled="@(isProcessing || isLoading || ResultPages.Count == 0)">
+                @if (isProcessing)
+                {
+                    <span class="spinner-border spinner-border-sm" role="status"></span>
+                    <span>Saving…</span>
+                }
+                else
+                {
+                    <i class="bi bi-download"></i>
+                    <span>@ButtonText</span>
+                }
+            </button>
+        </div>
+
+        <StatusAlert Message="@statusMessage" IsError="statusIsError" OnDismiss="ClearStatus" />
+    </PdfLibraryLoader>
+</div>
+
+@code {
+    private readonly List<PdfFile> files = [];
+    private readonly HashSet<int> selected = [];
+    private int pageCount;
+    private bool keep = true;
+    private bool isProcessing;
+    private bool isLoading;
+    private string? statusMessage;
+    private bool statusIsError;
+
+    /// <summary>The pages of the new PDF, in order.</summary>
+    private List<int> ResultPages => Enumerable.Range(1, pageCount)
+        .Where(p => selected.Contains(p) == keep).ToList();
+
+    private string Summary
+    {
+        get
+        {
+            if (files.Count == 0) return "Choose a PDF file.";
+            if (pageCount == 0) return "This file can't be edited.";
+            if (selected.Count == 0) return keep ? "Choose the pages to keep." : "Choose the pages to remove.";
+            if (ResultPages.Count == 0) return "Removing every page would leave an empty PDF.";
+            return $"The new PDF gets {PageRanges.Pages(ResultPages.Count)}: {PageRanges.Format(ResultPages)}. It is saved as {OutputName}.";
+        }
+    }
+
+    private string ButtonText => pageCount == 0 || selected.Count == 0
+        ? "Save PDF"
+        : keep
+            ? $"Keep {ResultPages.Count} of {pageCount} pages"
+            : $"Remove {PageRanges.Pages(selected.Count)} ({ResultPages.Count} left)";
+
+    private string OutputName => files.Count == 0
+        ? "edited.pdf"
+        : Path.GetFileNameWithoutExtension(files[0].Name) + "-edited.pdf";
+
+    private void ClearStatus() => statusMessage = null;
+
+    private void ShowError(string message)
+    {
+        statusMessage = message;
+        statusIsError = true;
+    }
+
+    private void SetMode(bool keepPages)
+    {
+        keep = keepPages;
+        ClearStatus();
+    }
+
+    private async Task FileChangedAsync()
+    {
+        ClearStatus();
+        selected.Clear();
+        pageCount = 0;
+        if (files.Count == 0) return;
+        try
+        {
+            pageCount = await PdfService.GetPageCountAsync(new MemoryStream(files[0].Data));
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Could not read {files[0].Name}: {ex.Message}");
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var pages = ResultPages;
+        if (files.Count == 0 || pages.Count == 0) return;
+
+        ClearStatus();
+        isProcessing = true;
+        StateHasChanged();
+        await Task.Delay(1); // let the browser draw the spinner before the CPU-heavy work
+
+        try
+        {
+            var name = OutputName;
+            var pdf = await PdfService.KeepPagesAsync(new MemoryStream(files[0].Data), pages);
+            await JS.InvokeVoidAsync("downloadFile", name, "application/pdf", pdf);
+
+            statusMessage = $"Saved {PageRanges.Pages(pages.Count)} of {files[0].Name}. Your download ({name}) has started.";
+            statusIsError = false;
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Could not edit the file: {ex.Message}");
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

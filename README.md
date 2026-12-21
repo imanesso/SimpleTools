@@ -7,7 +7,8 @@ Small, fast utilities for everyday tasks, all in one web app. It's built with Bl
 Tools:
 
 - **Merge PDFs**: combine several PDF files into a single document, in the order you choose.
-- **Split PDF**: save every page of a PDF as its own file, downloaded together as a ZIP archive.
+- **Split PDF**: save every page of a PDF as its own file, or split it into page ranges you choose (e.g. `1-3, 4-8, 9-12`), downloaded together as a ZIP archive.
+- **Edit pages**: keep only the pages you choose, or remove them, and download the new PDF.
 - **Minigolf**: keep score for a round of minigolf, with any number of holes, a stroke limit and a live ranking.
 - **Padel**: run an Americano or King of the Court for 4 to 12 players on one court, or keep score of a normal 1 vs 1 or 2 vs 2 match.
 
@@ -49,7 +50,8 @@ Then open <https://localhost:7018> (or <http://localhost:5143> with the `http` p
 | Tool | Page | What you get |
 |---|---|---|
 | Merge PDFs | `/merge-pdf` | `merged.pdf`, with the files in the order shown in the list |
-| Split PDF | `/split-pdf` | `<file name>-pages.zip`, containing `page-1.pdf`, `page-2.pdf`, … |
+| Split PDF | `/split-pdf` | `<file name>-pages.zip`, containing `page-1.pdf`, `page-2.pdf`, …; by ranges `<file name>-1-3.pdf`, … (a single range downloads the PDF directly) |
+| Edit pages | `/edit-pdf` | `<file name>-edited.pdf`, with the kept pages in their original order |
 | Minigolf | `/minigolf` | A scorecard with totals and a ranking, saved in the browser |
 | Padel | `/padel` | Match planning or a live scoreboard, with a ranking, saved in the browser |
 
@@ -90,10 +92,11 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 ├── Components/
 │   ├── App.razor                    Router and "page not found" view
 │   ├── Layout/                      MainLayout (sidebar + content) and NavMenu
-│   ├── Pages/                       Home, MergePdf, SplitPdf, Minigolf, Padel
-│   └── Shared/                      Parts used by the pages: PDF file picker and loader, player list, padel views, status message
+│   ├── Pages/                       Home, MergePdf, SplitPdf, EditPdf, Minigolf, Padel
+│   └── Shared/                      Parts used by the pages: PDF file picker and loader, page selector, player list, padel views, status message
 ├── Models/
 │   ├── PdfFile.cs                   A picked PDF held in memory
+│   ├── PageRanges.cs                Page lists like "1-3, 5": parsing and formatting
 │   ├── MinigolfGame.cs              Minigolf: scores, stroke limit, totals and ranking
 │   ├── PlayerRoster.cs              Adding, renaming and ordering players, for all games
 │   ├── PadelSession.cs              Padel: players, settings and the running game
@@ -102,7 +105,7 @@ SimplePDFTools/                      Project folder (contains SimpleTools.csproj
 │   ├── PadelMatch.cs                Normal match: teams, sets, tiebreaks and undo
 │   └── PadelScore.cs                Counting rallies: 15-30-40, AD, games; the rules for King and normal matches
 ├── Services/
-│   ├── PdfService.cs                Merge and split logic (PdfSharpCore)
+│   ├── PdfService.cs                Merge, split and keep-pages logic (PdfSharpCore)
 │   └── GameStorage.cs               Saves the games in the browser (localStorage)
 └── wwwroot/                         index.html, app.css (theme), pdf-download.js, Bootstrap
 ```

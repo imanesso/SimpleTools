@@ -7,25 +7,67 @@
 <div class="tools-page">
     <header class="page-header">
         <h1><span class="page-icon split"><i class="bi bi-scissors"></i></span> Split PDF</h1>
-        <p class="text-muted">Turn every page of a PDF into its own file, downloaded together as a ZIP archive.</p>
+        <p class="text-muted">Turn every page of a PDF into its own file, or split it into the page ranges you choose.</p>
     </header>
 
     <PdfLibraryLoader>
         <PdfFilePicker Files="files" Multiple="false" Disabled="isProcessing"
-                       FilesChanged="ClearStatus" LoadingChanged="v => isLoading = v" OnError="ShowError" />
+                       FilesChanged="FileChangedAsync" LoadingChanged="v => isLoading = v" OnError="ShowError" />
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2><i class="bi bi-sliders"></i> Split</h2>
+                @if (pageCount > 0)
+                {
+                    <span class="text-muted">@PageRanges.Pages(pageCount)</span>
+                }
+            </div>
+            <div class="setting-controls">
+                <button class="chip @(!byRanges ? "active" : "")" aria-pressed="@(!byRanges ? "true" : "false")"
+                        disabled="@isProcessing" @onclick="() => SetMode(false)">Every page</button>
+                <button class="chip @(byRanges ? "active" : "")" aria-pressed="@(byRanges ? "true" : "false")"
+                        disabled="@isProcessing" @onclick="() => SetMode(true)">By ranges</button>
+            </div>
+
+            @if (byRanges)
+            {
+                <div class="page-selector">
+                    <label class="setting-label" for="split-ranges">Ranges, one file each</label>
+                    <input id="split-ranges" class="form-control page-ranges-input" placeholder="e.g. 1-3, 4-8, 9-12"
+                           value="@rangesText" disabled="@(isProcessing || pageCount == 0)" autocomplete="off"
+                           @oninput="e => { rangesText = e.Value?.ToString() ?? string.Empty; ClearStatus(); }" />
+                    @if (pageCount == 0)
+                    {
+                        <p class="hint">Choose a PDF first.</p>
+                    }
+                    else if (Parsed.Error is { } error)
+                    {
+                        <p class="field-error mt-2" role="alert">@error</p>
+                    }
+                    else if (OutputFiles.Count > 0)
+                    {
+                        <ul class="split-preview">
+                            @foreach (var (name, range) in OutputFiles)
+                            {
+                                <li><i class="bi bi-file-earmark-pdf"></i> <span class="file-name">@name</span> <span class="text-muted">@PageRanges.Pages(range.Count)</span></li>
+                            }
+                        </ul>
+                        @if (LeftOut.Count > 0)
+                        {
+                            <p class="hint"><i class="bi bi-info-circle"></i> @(LeftOut.Count == 1 ? "Page" : "Pages") @PageRanges.Format(LeftOut) @(LeftOut.Count == 1 ? "is" : "are") not in any file.</p>
+                        }
+                    }
+                    else
+                    {
+                        <p class="hint">Every range becomes its own PDF. A single number is a one-page file.</p>
+                    }
+                </div>
+            }
+        </section>
 
         <div class="tool-actions">
-            <p class="text-muted mb-0">
-                @if (files.Count == 0)
-                {
-                    <text>Choose a PDF file to split.</text>
-                }
-                else
-                {
-                    <text>Each page will be saved as a separate PDF in <strong>@ZipName</strong>.</text>
-                }
-            </p>
-            <button class="btn btn-success btn-lg" @onclick="Split" disabled="@(isProcessing || isLoading || files.Count == 0)">
+            <p class="text-muted mb-0">@Summary</p>
+            <button class="btn btn-success btn-lg" @onclick="Split" disabled="@(isProcessing || isLoading || !CanSplit)">
                 @if (isProcessing)
                 {
                     <span class="spinner-border spinner-border-sm" role="status"></span>
@@ -45,14 +87,63 @@
 
 @code {
     private readonly List<PdfFile> files = [];
+    private int pageCount;
+    private bool byRanges;
+    private string rangesText = "";
     private bool isProcessing;
     private bool isLoading;
     private string? statusMessage;
     private bool statusIsError;
 
-    private string ZipName => files.Count == 0
-        ? "pages.zip"
-        : Path.GetFileNameWithoutExtension(files[0].Name) + "-pages.zip";
+    private string BaseName => files.Count == 0 ? "document" : Path.GetFileNameWithoutExtension(files[0].Name);
+
+    private string ZipName => BaseName + "-pages.zip";
+
+    private (List<PageRange> Ranges, string? Error) Parsed => PageRanges.Parse(rangesText, pageCount);
+
+    /// <summary>One file per range, named after the pages; a repeated range gets a number.</summary>
+    private List<(string Name, PageRange Range)> OutputFiles
+    {
+        get
+        {
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var result = new List<(string, PageRange)>();
+            foreach (var range in Parsed.Error is null ? Parsed.Ranges : [])
+            {
+                var name = $"{BaseName}-{range}.pdf";
+                for (var n = 2; !used.Add(name); n++) name = $"{BaseName}-{range} ({n}).pdf";
+                result.Add((name, range));
+            }
+            return result;
+        }
+    }
+
+    private List<int> LeftOut
+    {
+        get
+        {
+            var covered = OutputFiles.SelectMany(f => f.Range.Pages).ToHashSet();
+            return Enumerable.Range(1, pageCount).Where(p => !covered.Contains(p)).ToList();
+        }
+    }
+
+    private bool CanSplit => files.Count > 0 && pageCount > 0 && (!byRanges || OutputFiles.Count > 0);
+
+    private string Summary
+    {
+        get
+        {
+            if (files.Count == 0) return "Choose a PDF file to split.";
+            if (pageCount == 0) return "This file can't be split.";
+            if (!byRanges) return $"Each page will be saved as a separate PDF in {ZipName}.";
+            return OutputFiles.Count switch
+            {
+                0 => "Type the page ranges to split into.",
+                1 => $"The pages are saved as {OutputFiles[0].Name}.",
+                var n => $"{n} files will be saved in {ZipName}.",
+            };
+        }
+    }
 
     private void ClearStatus() => statusMessage = null;
 
@@ -62,9 +153,30 @@
         statusIsError = true;
     }
 
+    private void SetMode(bool ranges)
+    {
+        byRanges = ranges;
+        ClearStatus();
+    }
+
+    private async Task FileChangedAsync()
+    {
+        ClearStatus();
+        pageCount = 0;
+        if (files.Count == 0) return;
+        try
+        {
+            pageCount = await PdfService.GetPageCountAsync(new MemoryStream(files[0].Data));
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Could not read {files[0].Name}: {ex.Message}");
+        }
+    }
+
     private async Task Split()
     {
-        if (files.Count == 0) return;
+        if (!CanSplit) return;
 
         ClearStatus();
         isProcessing = true;
@@ -74,11 +186,24 @@
         try
         {
             var file = files[0];
-            var zipName = ZipName;
-            var zip = await PdfService.SplitToZipAsync(new MemoryStream(file.Data));
-            await JS.InvokeVoidAsync("downloadFile", zipName, "application/zip", zip);
+            var outputs = byRanges ? OutputFiles : null;
+            string name;
+            if (outputs is [var single])
+            {
+                name = single.Name;
+                var pdf = await PdfService.KeepPagesAsync(new MemoryStream(file.Data), single.Range.Pages);
+                await JS.InvokeVoidAsync("downloadFile", name, "application/pdf", pdf);
+            }
+            else
+            {
+                name = ZipName;
+                var zip = outputs is null
+                    ? await PdfService.SplitToZipAsync(new MemoryStream(file.Data))
+                    : await PdfService.SplitToZipAsync(new MemoryStream(file.Data), outputs);
+                await JS.InvokeVoidAsync("downloadFile", name, "application/zip", zip);
+            }
 
-            statusMessage = $"Split {file.Name}. Your download ({zipName}) has started.";
+            statusMessage = $"Split {file.Name}. Your download ({name}) has started.";
             statusIsError = false;
         }
         catch (Exception ex)
